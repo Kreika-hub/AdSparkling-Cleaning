@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Mi Portal de Cliente — Ad Sparkling Cleaning</title>
   <meta name="google" content="notranslate">
   <!-- Open Graph / WhatsApp Preview -->
@@ -29,6 +29,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Montserrat:wght@200;300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/portal.css">
+  <link rel="stylesheet" href="assets/css/demo.css">
 </head>
 <body>
 
@@ -45,6 +46,13 @@
         <input type="tel" id="clientPhoneInput" class="portal-login-input" placeholder="(786) 000-0000" required autofocus data-i18n="ph_client_phone">
         <button type="submit" id="btnPortalLogin" class="portal-login-btn" data-i18n="portal_login_btn">Entrar al Portal ✨</button>
       </form>
+
+      <button type="button" class="btn-demo-quick-login" onclick="enterDemoPortal()">
+        🚀 Ver Demo del Portal (1 Clic)
+      </button>
+      <div class="demo-hint-box">
+        ⚡ <b>Demostración Libre:</b> Pulsa el botón superior o introduce cualquier teléfono para explorar el portal con citas, estado en vivo y recibos interactivos.
+      </div>
       
       <button id="btnPortalInstallLogin" class="pwa-install-banner" onclick="installPortalPWA()">
         📲 Instalar App en mi teléfono
@@ -79,7 +87,7 @@
         </div>
         <div class="portal-welcome">
           <h1 id="clientNameHeader">¡Hola! ✨</h1>
-          <p id="clientAddressSub">Servicio residencial</p>
+          <p id="clientAddressSub" data-i18n="portal_sub_residential">Servicio residencial</p>
           <button id="btnPortalInstall" class="btn-secondary" onclick="installPortalPWA()" style="display:none; margin-top: 15px; background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.4); color: white; border-radius: 20px; padding: 6px 14px; font-size: 13px;">
             📲 Descargar App
           </button>
@@ -148,7 +156,7 @@
             <span data-i18n="portal_ref_title">Programa de Referidos</span>
           </div>
         </div>
-        <div style="font-size:13px; color:var(--text-sec); margin-bottom:15px; line-height:1.4;">
+        <div style="font-size:13px; color:var(--text-sec); margin-bottom:15px; line-height:1.4;" data-i18n="portal_ref_desc">
           Refiere a 3 amigos y cuando agenden su primera limpieza, <strong style="color:var(--primary);">¡recibes un servicio extra (Horno o Nevera) completamente gratis!</strong>
         </div>
         <div class="referral-ticket" style="background:#f4ebf8; padding:15px; border-radius:12px; border:1px dashed var(--primary); text-align:center;">
@@ -163,7 +171,7 @@
            <div style="text-align:center; margin-top:8px; font-weight:bold; color:var(--primary); font-size:13px;" id="refStatusText">0 de 3 referidos</div>
         </div>
         <div style="margin-top:15px; text-align:center;">
-           <p style="font-size:12px; margin-bottom:6px;">Tu link único para compartir:</p>
+           <p style="font-size:12px; margin-bottom:6px;" data-i18n="portal_ref_link_lbl">Tu link único para compartir:</p>
            <input type="text" id="refLinkInput" readonly style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; font-size:12px; margin-bottom:10px; text-align:center; background:#fff; color:var(--text-color); font-weight:600;">
            <button class="btn-secondary" onclick="copyRefLink()" style="width:100%; background:var(--primary); color:#fff; border:none; padding:10px; border-radius:8px; font-weight:600;" data-i18n="portal_ref_btn">Copiar Link y Enviar</button>
         </div>
@@ -231,7 +239,7 @@
         <div class="card-title-row">
           <div class="card-title">
             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-            <span>Mi Plan de Servicio</span>
+            <span data-i18n="portal_plan_section_title">Mi Plan de Servicio</span>
           </div>
         </div>
         <div id="planContent" style="font-size:13px; color:var(--text-color); margin-top:10px;">
@@ -259,14 +267,15 @@
       </div>
       
       <div style="display:flex; gap:10px; margin-top:20px;">
-        <button onclick="window.print()" class="btn-primary" style="flex:1; padding:10px; border-radius:8px; font-weight:700; background:var(--primary); color:#fff; border:none; cursor:pointer;">🖨️ Imprimir / Guardar PDF</button>
-        <button onclick="closeReceiptModal()" class="btn-secondary" style="padding:10px 16px; border-radius:8px; font-weight:600; background:var(--bg-alt); color:var(--text-color); border:1px solid var(--border); cursor:pointer;">Cerrar</button>
+        <button onclick="window.print()" class="btn-primary" style="flex:1; padding:10px; border-radius:8px; font-weight:700; background:var(--primary); color:#fff; border:none; cursor:pointer;" data-i18n="portal_btn_print">🖨️ Imprimir / Guardar PDF</button>
+        <button onclick="closeReceiptModal()" class="btn-secondary" style="padding:10px 16px; border-radius:8px; font-weight:600; background:var(--bg-alt); color:var(--text-color); border:1px solid var(--border); cursor:pointer;" data-i18n="portal_btn_close">Cerrar</button>
       </div>
     </div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="assets/js/i18n.js"></script>
+  <script src="assets/js/demo-data.js"></script>
   <script src="assets/js/portal.js"></script>
   <script src="assets/js/inline-logos.js" defer></script>
 </body>

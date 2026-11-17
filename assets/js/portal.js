@@ -722,3 +722,96 @@ function formatDuration(mins) {
   if (h > 0) return `${h}h ${m > 0 ? m + 'min' : ''}`;
   return `${m}min`;
 }
+
+
+// ============================================
+// MODO DEMOSTRACIÓN LIBRE — PORTAL DE CLIENTE
+// ============================================
+
+/**
+ * Activa el portal en modo demostración con datos ficticios de Carolina Pérez.
+ * No realiza ninguna llamada a Supabase ni a /api/portal.
+ */
+function enterDemoPortal() {
+  if (window.renderDemoBanner) window.renderDemoBanner('portal');
+  if (window.seedDemoDataIntoDataStore) window.seedDemoDataIntoDataStore();
+
+  const demoClient = {
+    id: 'c-demo-1',
+    name: 'Carolina Pérez',
+    phone: '7865550192',
+    email: 'carolina.perez@example.com',
+    address: '1000 Brickell Ave #3402, Miami, FL 33131',
+    sqft: 2200,
+    frequency: '15',
+    price_per_visit: 170,
+    notes: 'Demo — Dos gatos persas muy tranquilos. Código puerta: #4492.',
+    status: 'activo',
+    ltv: 2450
+  };
+
+  const demoHistory = [
+    {
+      id: 'a-demo-5',
+      date: new Date(Date.now() - 14 * 86400000).toISOString().split('T')[0],
+      service_type: 'Limpieza Quincenal Regular',
+      price: 170,
+      status: 'completada',
+      total_cleaning_minutes: 125,
+      paid: true
+    },
+    {
+      id: 'a-demo-6',
+      date: new Date(Date.now() - 28 * 86400000).toISOString().split('T')[0],
+      service_type: 'Limpieza Quincenal Regular',
+      price: 170,
+      status: 'completada',
+      total_cleaning_minutes: 118,
+      paid: true
+    }
+  ];
+
+  const demoContract = {
+    id: 'cnt-demo-1',
+    client_id: 'c-demo-1',
+    plan_id: 'p-1',
+    frequency: '15',
+    agreed_price: 170,
+    status: 'activo',
+    created_at: '2026-01-10T10:00:00.000Z'
+  };
+
+  const demoPlan = {
+    id: 'p-1',
+    name: 'Limpieza Regular Quincenal',
+    frequency: '15',
+    price: 180,
+    included: 'Polvo general en todas las áreas\nLimpieza de espejos\nAspirado y trapeado\nLimpieza externa de electrodomésticos\nSanitización de baños',
+    excluded: 'Interior de nevera/horno\nLimpieza profunda de persianas',
+    terms: 'Cancelación requiere 24h de aviso.\nLas mascotas deben estar aseguradas.',
+    active: true
+  };
+
+  currentClient = demoClient;
+  window.clientHistory = demoHistory;
+  localStorage.setItem('adsparkling_client_phone', demoClient.phone);
+  renderClientPortal(demoClient, demoHistory, demoContract, demoPlan, true);
+}
+
+/**
+ * Intercepta loginWithPhone en modo demo: si el teléfono
+ * no corresponde a /api/portal (que está bloqueado), carga datos demo.
+ * La función original sigue intacta para el flujo real.
+ */
+(function patchLoginWithPhoneForDemo() {
+  const _orig = window.loginWithPhone || loginWithPhone;
+  window.loginWithPhoneReal = _orig;
+
+  window.loginWithPhone = async function(phone) {
+    if (window.isDemoMode && window.isDemoMode()) {
+      enterDemoPortal();
+      return;
+    }
+    return _orig.call(this, phone);
+  };
+})();

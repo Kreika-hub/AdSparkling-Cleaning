@@ -2,9 +2,9 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Ad Sparkling Cleaning — Panel de Control</title>
-  
+
   <!-- Open Graph -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="Ad Sparkling Cleaning — Panel Administrativo">
@@ -12,7 +12,7 @@
   <meta property="og:image" content="assets/images/og-banner.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  
+
   <!-- PWA & Mobile Optimization -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#31013F">
@@ -20,12 +20,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ad Sparkling">
   <link rel="apple-touch-icon" href="assets/images/icon-192.svg">
-  
+
   <!-- Fonts & Styles -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Montserrat:wght@200;300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/admin.css">
+  <link rel="stylesheet" href="assets/css/demo.css">
   <script>
     function togglePasswordVisibility(inputId) {
       const input = document.getElementById(inputId);
@@ -48,7 +49,7 @@
        ============================================ -->
   <div id="loginScreen" class="login-screen">
     <div class="login-container">
-      
+
       <!-- PUSH NATIVO DE DESCARGA / BIENVENIDA -->
       <div id="nativePushCard" class="native-push-card">
         <div class="push-header">
@@ -60,8 +61,8 @@
             </svg>
           </div>
           <div class="push-title-box">
-            <h4>¡Hola Anggie!</h4>
-            <p id="pushSubtitle">Descarga la app en tu teléfono para gestionar todo</p>
+            <h4 data-i18n="admin_push_hello">¡Hola Anggie!</h4>
+            <p id="pushSubtitle" data-i18n="admin_push_sub">Descarga la app en tu teléfono para gestionar todo</p>
           </div>
           <button class="push-close" onclick="dismissPushCard()" title="Cerrar">✕</button>
         </div>
@@ -69,16 +70,16 @@
         <!-- Botón para Android / PC -->
         <button id="btnAndroidInstall" class="btn-push-install" onclick="installPWA()">
           <svg style="width:18px; height:18px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-          Instalar App en mi Celular
+          <span data-i18n="admin_push_install_btn">Instalar App en mi Celular</span>
         </button>
 
         <!-- Instrucciones Nativas para iPhone / iOS -->
         <div id="iosInstallBox" class="ios-instructions-box" style="display:none;">
-          <strong>📲 Cómo instalar en tu iPhone:</strong>
+          <strong data-i18n="admin_ios_install_title">📲 Cómo instalar en tu iPhone:</strong>
           <ol>
-            <li>Toca el botón <strong>Compartir</strong> (el cuadrado con la flecha hacia arriba 📤) en Safari.</li>
-            <li>Selecciona <strong>"Añadir a pantalla de inicio"</strong>.</li>
-            <li>Toca <strong>"Añadir"</strong> y ¡listo! Se abrirá a pantalla completa.</li>
+            <li data-i18n="admin_ios_step1">Toca el botón <strong>Compartir</strong> (el cuadrado con la flecha hacia arriba 📤) en Safari.</li>
+            <li data-i18n="admin_ios_step2">Selecciona <strong>"Añadir a pantalla de inicio"</strong>.</li>
+            <li data-i18n="admin_ios_step3">Toca <strong>"Añadir"</strong> y ¡listo! Se abrirá a pantalla completa.</li>
           </ol>
         </div>
       </div>
@@ -87,28 +88,35 @@
       <div class="login-card">
         <div class="login-brand">
           <img src="negro.png" alt="Ad Sparkling Cleaning LLC" style="height: 56px; margin-bottom: 12px; object-fit: contain;">
-          <h2>Panel de Control</h2>
-          <p>Ingresa tu contraseña de administradora</p>
+          <h2 data-i18n="admin_panel_title">Panel de Control</h2>
+          <p data-i18n="admin_panel_desc">Ingresa tu contraseña de administradora</p>
         </div>
 
         <form id="loginForm" class="login-form" onsubmit="handleLogin(event)">
           <div class="input-group">
-            <label>Contraseña</label>
+            <label data-i18n="admin_lbl_password">Contraseña</label>
             <div class="input-password-wrap">
-              <input type="password" id="loginPassword" placeholder="Ingresa tu clave..." required autofocus>
+              <input type="password" id="loginPassword" placeholder="Ingresa tu clave..." required autofocus data-i18n="admin_ph_password">
               <button type="button" class="btn-toggle-pwd" onclick="togglePasswordVisibility('loginPassword')" aria-label="Mostrar contraseña">👁</button>
             </div>
           </div>
 
-          <div id="loginError" class="login-error-msg">
+          <div id="loginError" class="login-error-msg" data-i18n="admin_error_pwd">
             Contraseña incorrecta. Por favor intenta de nuevo.
           </div>
 
-          <button type="submit" class="btn-login-submit">Ingresar a mi Panel</button>
+          <button type="submit" class="btn-login-submit" data-i18n="admin_btn_login">Ingresar a mi Panel</button>
         </form>
 
+        <button type="button" class="btn-demo-quick-login" onclick="enableDemoMode('admin'); window.location.reload();">
+          🚀 Entrar en Modo Demo (1 Clic)
+        </button>
+        <div class="demo-hint-box">
+          ⚡ <b>Acceso Libre de Demostración:</b> Haz clic en el botón superior o escribe cualquier contraseña para ingresar y explorar todos los módulos.
+        </div>
+
         <div class="login-footer-links">
-          <a href="index.html">← Volver a la página web</a>
+          <a href="index.html" data-i18n="admin_back_web">← Volver a la página web</a>
         </div>
       </div>
     </div>
@@ -118,7 +126,7 @@
        2. APLICACIÓN PRINCIPAL / PANEL ADMINISTRATIVO
        ============================================ -->
   <div id="adminApp" style="display:none;">
-    
+
     <!-- MOBILE TOP BAR -->
     <header class="mobile-header">
       <button class="mobile-menu-btn" onclick="toggleSidebar()" aria-label="Abrir menú">
@@ -159,39 +167,39 @@
         <nav class="sidebar-nav">
           <a href="#dashboard" class="nav-item active" data-tab="dashboard" onclick="showTab('dashboard')">
             <svg class="svg-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
-            Dashboard
+            <span data-i18n="admin_nav_dash">Dashboard</span>
           </a>
           <a href="#leads" class="nav-item" data-tab="leads" onclick="showTab('leads')">
             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-            Leads
+            <span data-i18n="admin_nav_leads">Leads</span>
           </a>
           <a href="#clients" class="nav-item" data-tab="clients" onclick="showTab('clients')">
             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-            Clientes
+            <span data-i18n="admin_nav_clients">Clientes</span>
           </a>
           <a href="#plans" class="nav-item" data-tab="plans" onclick="showTab('plans')">
             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-            Planes
+            <span data-i18n="admin_nav_services_plans">Servicios & Planes</span>
           </a>
           <a href="#appointments" class="nav-item" data-tab="appointments" onclick="showTab('appointments')">
             <svg class="svg-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-            Citas
+            <span data-i18n="admin_nav_appts">Citas</span>
           </a>
           <a href="#expenses" class="nav-item" data-tab="expenses" onclick="showTab('expenses')">
             <svg class="svg-icon" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-            Gastos
+            <span data-i18n="admin_nav_expenses">Gastos</span>
           </a>
           <a href="#team" class="nav-item" data-tab="team" onclick="showTab('team')">
             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-            Equipo
+            <span data-i18n="admin_nav_team">Equipo</span>
           </a>
           <a href="#reviews" class="nav-item" data-tab="reviews" onclick="showTab('reviews')">
             <svg class="svg-icon" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-            Reseñas Web
+            <span data-i18n="admin_nav_reviews">Reseñas Web</span>
           </a>
           <a href="#cotizar" class="nav-item" data-tab="cotizar" onclick="showTab('cotizar')">
             <svg class="svg-icon" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16" y2="18"></line><line x1="8" y1="10" x2="8" y2="10.01"></line><line x1="12" y1="10" x2="12" y2="10.01"></line><line x1="16" y1="10" x2="16" y2="10.01"></line><line x1="8" y1="14" x2="8" y2="14.01"></line><line x1="12" y1="14" x2="12" y2="14.01"></line></svg>
-            Cotizador
+            <span data-i18n="admin_nav_quote">Cotizador</span>
           </a>
         </nav>
 
@@ -199,17 +207,17 @@
         <div class="sidebar-footer">
           <button class="btn-sidebar-action" onclick="installPWA()">
             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-            Descargar App
+            <span data-i18n="admin_btn_download_app">Descargar App</span>
           </button>
           <button class="btn-sidebar-action" onclick="openSettingsModal()">
             <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-            Ajustes y Contraseña
+            <span data-i18n="admin_btn_settings">Ajustes y Contraseña</span>
           </button>
           <button class="btn-sidebar-action btn-sidebar-logout" onclick="handleLogout()">
             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-            Cerrar Sesión
+            <span data-i18n="admin_btn_logout">Cerrar Sesión</span>
           </button>
-          <a href="index.html" target="_blank" class="sidebar-link-web">
+          <a href="index.html" target="_blank" class="sidebar-link-web" data-i18n="admin_btn_view_site">
             Ver página web →
           </a>
         </div>
@@ -221,45 +229,45 @@
         <div id="tab-dashboard" class="tab-panel active">
           <div class="panel-header">
             <div>
-              <h1>¡Bienvenida, Anggie! ✨</h1>
-              <p class="tab-desc">Resumen en tiempo real del negocio de limpieza.</p>
+              <h1 data-i18n="admin_dash_welcome">¡Bienvenida, Anggie! ✨</h1>
+              <p class="tab-desc" data-i18n="admin_dash_desc">Resumen en tiempo real del negocio de limpieza.</p>
             </div>
             <div class="header-actions-desktop">
-              <button class="btn-add" onclick="showTab('appointments'); toggleForm('apptForm');">+ Nueva cita</button>
+              <button class="btn-add" onclick="showTab('appointments'); toggleForm('apptForm');" data-i18n="admin_btn_new_appt">+ Nueva cita</button>
             </div>
           </div>
 
           <div class="stats-grid">
             <div class="stat-card">
-              <div class="stat-label">Ingresos este mes</div>
+              <div class="stat-label" data-i18n="admin_stat_revenue">Ingresos este mes</div>
               <div class="stat-value" id="dashRevenue">$0</div>
-              <div class="stat-sub">Citas completadas</div>
+              <div class="stat-sub" data-i18n="admin_stat_completed_appts">Citas completadas</div>
             </div>
             <div class="stat-card">
-              <div class="stat-label">Gastos este mes</div>
+              <div class="stat-label" data-i18n="admin_stat_expenses_sub">Gastos este mes</div>
               <div class="stat-value" id="dashExpenses">$0</div>
-              <div class="stat-sub">Insumos y costos</div>
+              <div class="stat-sub" data-i18n="admin_stat_costs">Insumos y costos</div>
             </div>
             <div class="stat-card">
-              <div class="stat-label">Ganancia neta</div>
+              <div class="stat-label" data-i18n="admin_stat_net_profit">Ganancia neta</div>
               <div class="stat-value" id="dashProfit">$0</div>
               <div class="stat-sub" id="dashMargin">0% margen</div>
             </div>
             <div class="stat-card">
-              <div class="stat-label">Clientes activos</div>
+              <div class="stat-label" data-i18n="admin_stat_active_clients">Clientes activos</div>
               <div class="stat-value" id="dashClients">0</div>
-              <div class="stat-sub">Con servicio regular</div>
+              <div class="stat-sub" data-i18n="admin_stat_regular_service">Con servicio regular</div>
             </div>
             <div class="stat-card" style="background:#f4f9f4; border-color:#c8e6c9;">
-              <div class="stat-label" style="color:#2e7d32;">Tiempo promedio de limpieza</div>
+              <div class="stat-label" style="color:#2e7d32;" data-i18n="admin_stat_avg_time">Tiempo promedio de limpieza</div>
               <div class="stat-value" id="dashAvgTime" style="color:#1b5e20;">0h 0m</div>
-              <div class="stat-sub" style="color:#4caf50;">En limpiezas completadas</div>
+              <div class="stat-sub" style="color:#4caf50;" data-i18n="admin_stat_in_completed">En limpiezas completadas</div>
             </div>
           </div>
 
           <div class="dash-section" style="margin-bottom:32px;">
             <div class="section-title-row">
-              <h2>📈 Rendimiento Financiero</h2>
+              <h2 data-i18n="admin_sec_finance">📈 Rendimiento Financiero</h2>
             </div>
             <div style="background:#fff; border:1px solid var(--border); border-radius:12px; padding:20px;">
               <canvas id="financeChart" height="80"></canvas>
@@ -268,21 +276,21 @@
 
           <div class="dash-section">
             <div class="section-title-row">
-              <h2>📅 Próximas citas agendadas</h2>
-              <button class="btn-text-action" onclick="showTab('appointments')">Ver todas →</button>
+              <h2 data-i18n="admin_sec_upcoming">📅 Próximas citas agendadas</h2>
+              <button class="btn-text-action" onclick="showTab('appointments')" data-i18n="admin_btn_view_all">Ver todas →</button>
             </div>
             <div id="upcomingAppointments" class="dash-list">
-              <p class="empty">Cargando citas...</p>
+              <p class="empty" data-i18n="admin_loading_appts">Cargando citas...</p>
             </div>
           </div>
 
           <div class="dash-section">
             <div class="section-title-row">
-              <h2>⚠️ Clientes inactivos (+30 días)</h2>
-              <span class="badge-hint">Oportunidad de reactivación</span>
+              <h2 data-i18n="admin_sec_inactive">⚠️ Clientes inactivos (+30 días)</h2>
+              <span class="badge-hint" data-i18n="admin_badge_reactivation">Oportunidad de reactivación</span>
             </div>
             <div id="inactiveClients" class="dash-list">
-              <p class="empty">Cargando...</p>
+              <p class="empty" data-i18n="admin_loading_generic">Cargando...</p>
             </div>
           </div>
         </div>
@@ -291,10 +299,10 @@
         <div id="tab-leads" class="tab-panel">
           <div class="panel-header">
             <div>
-              <h1>Leads y Solicitudes</h1>
-              <p class="tab-desc">Personas que solicitaron cotización desde la web.</p>
+              <h1 data-i18n="admin_leads_title">Leads y Solicitudes</h1>
+              <p class="tab-desc" data-i18n="admin_leads_desc">Personas que solicitaron cotización desde la web.</p>
             </div>
-            <button class="btn-add" onclick="toggleForm('leadForm')">+ Nuevo lead manual</button>
+            <button class="btn-add" onclick="toggleForm('leadForm')" data-i18n="admin_btn_new_lead">+ Nuevo lead manual</button>
           </div>
 
           <div id="leadForm" class="form-panel" style="display:none;">
@@ -348,10 +356,10 @@
         <div id="tab-clients" class="tab-panel">
           <div class="panel-header">
             <div>
-              <h1>Clientes</h1>
-              <p class="tab-desc">Tus clientes registrados con servicio regular o puntual.</p>
+              <h1 data-i18n="admin_clients_title">Clientes</h1>
+              <p class="tab-desc" data-i18n="admin_clients_desc">Tus clientes registrados con servicio regular o puntual.</p>
             </div>
-            <button class="btn-add" onclick="resetClientForm(); toggleForm('clientForm');">+ Nuevo cliente</button>
+            <button class="btn-add" onclick="resetClientForm(); toggleForm('clientForm');" data-i18n="admin_btn_new_client">+ Nuevo cliente</button>
           </div>
 
           <div id="clientForm" class="form-panel" style="display:none;">
@@ -359,38 +367,95 @@
             <input type="hidden" id="cId">
             <input type="hidden" id="cReferralCode">
             <input type="hidden" id="cOriginLeadId">
-            <div class="form-grid">
-              <input type="text" id="cName" placeholder="Nombre completo *" required>
-              <input type="tel" id="cPhone" placeholder="Teléfono *" required>
-              <input type="text" id="cAddress" placeholder="Dirección completa *" required>
-              <input type="number" id="cSize" placeholder="Tamaño sqft (ej. 2200)">
-              <select id="cFreq">
-                <option value="">Frecuencia de limpieza...</option>
-                <option value="10">Cada 10 días</option>
-                <option value="15">Quincenal</option>
-                <option value="30">Mensual</option>
-                <option value="deep">Profunda / Mudanza</option>
-              </select>
-              <input type="number" id="cPrice" placeholder="Precio base $ (ej. 195)">
-              <input type="date" id="cNextVisit" placeholder="Próxima visita">
-              <select id="cStatus">
-                <option value="activo">Estado: Activo</option>
-                <option value="pausado">Estado: Pausado</option>
-                <option value="inactivo">Estado: Inactivo</option>
-              </select>
-              <input type="text" id="cNotes" placeholder="Notas (código de portón, mascotas, etc.)">
-              
-              <div style="grid-column: 1 / -1; display:flex; flex-direction:column; gap:8px; margin-top:8px; border-top:1px solid var(--border); padding-top:12px;">
-                <label style="font-size:12px; font-weight:600; color:var(--text-sec);">Plan y Contrato del Cliente</label>
-                <select id="cPlanId" onchange="checkContractState()">
-                  <option value="">Sin plan asignado</option>
-                </select>
-                <div id="cContractStatus" style="font-size:13px; font-weight:600; margin-top:4px;"></div>
-                <button type="button" id="btnGenContract" onclick="generateContract()" class="btn-action" style="display:none; align-self:flex-start; background:var(--primary); color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer;">Generar Contrato</button>
-                <div id="cContractsHistory" style="margin-top:10px;"></div>
-                <div id="cCleaningHistory" style="margin-top:10px;"></div>
+
+            <div class="client-form-grid">
+
+              <!-- SECCIÓN 1: INFORMACIÓN DE CONTACTO -->
+              <div class="cf-section">
+                <div class="cf-section-title">📋 Información de Contacto</div>
+
+                <div class="cf-field cf-field--full">
+                  <label for="cName">Nombre completo <span class="cf-req">*</span></label>
+                  <input type="text" id="cName" placeholder="Nombre completo" required>
+                </div>
+
+                <div class="cf-row">
+                  <div class="cf-field">
+                    <label for="cPhone">Teléfono <span class="cf-req">*</span></label>
+                    <input type="tel" id="cPhone" placeholder="Teléfono *" required>
+                  </div>
+                  <div class="cf-field">
+                    <label for="cStatus">Estado del cliente</label>
+                    <select id="cStatus">
+                      <option value="activo">Estado: Activo</option>
+                      <option value="pausado">Estado: Pausado</option>
+                      <option value="inactivo">Estado: Inactivo</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="cf-field cf-field--full">
+                  <label for="cAddress">Dirección completa <span class="cf-req">*</span></label>
+                  <input type="text" id="cAddress" placeholder="Dirección completa *" required>
+                </div>
               </div>
+
+              <!-- SECCIÓN 2: DETALLES DEL SERVICIO -->
+              <div class="cf-section">
+                <div class="cf-section-title">🏠 Detalles del Servicio</div>
+
+                <div class="cf-row">
+                  <div class="cf-field">
+                    <label for="cSize">Tamaño del hogar (sqft)</label>
+                    <input type="number" id="cSize" placeholder="Tamaño sqft (ej. 2200)" min="0">
+                  </div>
+                  <div class="cf-field">
+                    <label for="cFreq">Frecuencia de limpieza</label>
+                    <select id="cFreq">
+                      <option value="">Frecuencia de limpieza...</option>
+                      <option value="10">Cada 10 días</option>
+                      <option value="15">Quincenal</option>
+                      <option value="30">Mensual</option>
+                      <option value="deep">Profunda / Mudanza</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="cf-row">
+                  <div class="cf-field">
+                    <label for="cPrice">Precio base ($)</label>
+                    <input type="number" id="cPrice" placeholder="Precio base $ (ej. 195)" min="0">
+                  </div>
+                  <div class="cf-field">
+                    <label for="cNextVisit">Próxima visita</label>
+                    <input type="date" id="cNextVisit">
+                  </div>
+                </div>
+              </div>
+
+              <!-- SECCIÓN 3: NOTAS Y PLAN DE SERVICIO -->
+              <div class="cf-section cf-section--last">
+                <div class="cf-section-title">📝 Notas y Plan de Servicio</div>
+
+                <div class="cf-field cf-field--full">
+                  <label for="cNotes">Notas internas</label>
+                  <input type="text" id="cNotes" placeholder="Notas (código de portón, mascotas, etc.)">
+                </div>
+
+                <div class="cf-plan-box">
+                  <label class="cf-plan-label" for="cPlanId">Plan y Contrato del Cliente</label>
+                  <select id="cPlanId" onchange="checkContractState()">
+                    <option value="">Sin plan asignado</option>
+                  </select>
+                  <div id="cContractStatus" style="font-size:13px; font-weight:600; margin-top:4px;"></div>
+                  <button type="button" id="btnGenContract" onclick="generateContract()" class="btn-action cf-btn-contract" style="display:none;">Generar Contrato</button>
+                  <div id="cContractsHistory" style="margin-top:10px;"></div>
+                  <div id="cCleaningHistory" style="margin-top:10px;"></div>
+                </div>
+              </div>
+
             </div>
+
             <div class="form-actions">
               <button class="btn-save" onclick="saveClient()">Guardar cliente</button>
               <button class="btn-cancel" onclick="toggleForm('clientForm')">Cancelar</button>
@@ -406,47 +471,219 @@
           </div>
         </div>
 
-        <!-- PLANES -->
+        <!-- CATÁLOGO DE SERVICIOS Y PLANES -->
         <div id="tab-plans" class="tab-panel">
           <div class="panel-header">
             <div>
-              <h1>Planes y Membresías</h1>
-              <p class="tab-desc">Administra los planes de servicio, precios y términos que ofrecerás.</p>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <h1>Catálogo de Servicios y Extras</h1>
+                <span id="sparkHeaderIcon"></span>
+              </div>
+              <p class="tab-desc">Administra los servicios de limpieza, descripciones en EN/ES, tareas incluidas/excluidas y extras globales.</p>
             </div>
-            <button class="btn-add" onclick="resetPlanForm(); toggleForm('planForm');">+ Nuevo Plan</button>
-          </div>
-
-          <div id="planForm" class="form-panel" style="display:none;">
-            <h3 id="pFormTitle">Agregar Plan</h3>
-            <input type="hidden" id="pId">
-            <div class="form-grid">
-              <input type="text" id="pName" placeholder="Nombre del Plan (ej. Limpieza Regular) *" required>
-              <select id="pFreq" required>
-                <option value="10">Cada 10 días</option>
-                <option value="15">Cada 15 días</option>
-                <option value="30">Cada 30 días</option>
-                <option value="deep">Limpieza profunda</option>
-              </select>
-              <input type="number" id="pPrice" placeholder="Precio Base $ *" required>
-              <textarea id="pIncluded" placeholder="Ejemplo de lo que incluye:&#10;Polvo general en todas las áreas&#10;Limpieza de espejos&#10;Aspirado y trapeado&#10;Limpieza externa de electrodomésticos" rows="4"></textarea>
-              <textarea id="pExcluded" placeholder="Ejemplo de exclusiones:&#10;Interior de la nevera (tiene costo extra)&#10;Limpieza profunda de persianas&#10;Recogida de desorden extremo" rows="4"></textarea>
-              <textarea id="pTerms" placeholder="Ej. Políticas:&#10;- Cancelación requiere 24h de aviso.&#10;- Si la casa excede 30 días sin limpiar, aplica recargo de $30.&#10;- Las mascotas deben estar aseguradas." rows="4" style="grid-column: 1 / -1;"></textarea>
-              <label style="grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;">
-                <input type="checkbox" id="pActive" checked> Plan activo (visible para asociar a clientes)
-              </label>
-            </div>
-            <div class="form-actions">
-              <button class="btn-save" onclick="savePlanForm()">Guardar Plan</button>
-              <button class="btn-cancel" onclick="toggleForm('planForm')">Cancelar</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn-add" onclick="openNewServiceForm()">+ Nuevo Servicio</button>
+              <button class="btn-add" onclick="openNewExtraForm()" style="background:var(--primary-light);">✨ Gestionar Extras Globales</button>
             </div>
           </div>
 
-          <div class="table-toolbar" style="margin-top:20px;">
-            <input type="text" class="search-input" placeholder="🔍 Buscar planes por nombre o precio..." oninput="filterPlans(this.value)">
+          <!-- Pestañas del Catálogo -->
+          <div class="catalog-nav-tabs">
+            <button type="button" id="btnCatTabServices" class="catalog-tab-btn active" onclick="switchCatalogTab('services')">🧹 Servicios Principales</button>
+            <button type="button" id="btnCatTabExtras" class="catalog-tab-btn" onclick="switchCatalogTab('extras')">✨ Extras Opcionales Globales</button>
           </div>
 
-          <div id="adminPlansList" class="dash-grid" style="margin-top:15px;">
-            <p class="empty">Cargando planes...</p>
+          <!-- VISTA 1: SERVICIOS PRINCIPALES -->
+          <div id="catServicesView">
+            <!-- Formulario de Servicio -->
+            <div id="serviceFormPanel" class="form-panel" style="display:none; margin-bottom:20px;">
+              <h3 id="sFormTitle">Agregar / Editar Servicio</h3>
+              <input type="hidden" id="sId">
+              <input type="hidden" id="sSlug">
+
+              <div class="form-grid">
+                <!-- Nombre ES y EN -->
+                <div style="display:flex; flex-direction:column; gap:4px;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Nombre en Español *</label>
+                  <input type="text" id="sNameEs" placeholder="ej. Limpieza Regular" required>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:4px;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Nombre en Inglés (English) *</label>
+                  <input type="text" id="sNameEn" placeholder="ej. Regular Cleaning" required>
+                </div>
+
+                <!-- Unidad de cobro y Precio referencia -->
+                <div style="display:flex; flex-direction:column; gap:4px;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Modalidad / Unidad de Cobro *</label>
+                  <select id="sBillingUnit">
+                    <option value="service">Por Servicio / Tarifa Base Fija</option>
+                    <option value="hourly">Por Hora por Persona ($/h)</option>
+                    <option value="sqft">Por Tramo de Área (sqft)</option>
+                    <option value="unit">Por Unidad</option>
+                  </select>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:4px;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Precio de Referencia Base ($) *</label>
+                  <input type="number" id="sBasePrice" placeholder="ej. 150" step="1" required>
+                </div>
+
+                <!-- Frecuencia y Categoría -->
+                <div style="display:flex; flex-direction:column; gap:4px;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Frecuencia / Cadencia Asociada</label>
+                  <select id="sFreq">
+                    <option value="15">Quincenal (o cada 10 días)</option>
+                    <option value="10">Cada 10 días</option>
+                    <option value="30">Mensual</option>
+                    <option value="deep">Profunda / Ocasional</option>
+                    <option value="once">Puntual / Una sola vez</option>
+                  </select>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:4px;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Categoría de Servicio</label>
+                  <select id="sCategory">
+                    <option value="residential">Residencial / Hogar</option>
+                    <option value="deep">Profunda / Detalle</option>
+                    <option value="move">Mudanza / Post-Construcción</option>
+                    <option value="commercial">Comercial / Oficinas</option>
+                  </select>
+                </div>
+
+                <!-- Descripciones ES y EN -->
+                <div style="display:flex; flex-direction:column; gap:4px; grid-column:1/-1;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Descripción Comercial (Español)</label>
+                  <textarea id="sDescEs" rows="2" placeholder="Describe brevemente lo que experimenta el cliente..."></textarea>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:4px; grid-column:1/-1;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Commercial Description (English)</label>
+                  <textarea id="sDescEn" rows="2" placeholder="Brief English summary for the client portal and landing..."></textarea>
+                </div>
+
+                <!-- Imagen / Fotografía del Servicio -->
+                <div style="display:flex; flex-direction:column; gap:4px; grid-column:1/-1;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Fotografía del Servicio</label>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <select id="sImagePreset" onchange="applyServiceImagePreset(this.value)" style="flex:1; min-width:220px;">
+                      <option value="">Seleccionar de fotos de trabajos reales...</option>
+                      <option value="imagenes comparativa/cocina limpia sartenes.jpeg">🍳 Cocina Impecable (Home Cleaning)</option>
+                      <option value="imagenes comparativa/horno azul limpio 2.jpeg">✨ Horno Azul Reluciente (Deep Cleaning)</option>
+                      <option value="imagenes comparativa/comedor limpio alfombra.jpeg">📦 Comedor y Sala Limpia (Move-In/Out)</option>
+                      <option value="imagenes comparativa/cuarto limpio azul.jpeg">🛏️ Habitación / Comercial (Recurring / Office)</option>
+                      <option value="imagenes comparativa/poceta con tapa limpio.jpeg">🛁 Baño Sanitizado</option>
+                      <option value="custom">🔗 Ingresar URL externa u otra ruta...</option>
+                    </select>
+                    <input type="text" id="sImageUrl" placeholder="Ruta o URL de la imagen" style="flex:1; min-width:220px;">
+                  </div>
+                </div>
+
+                <!-- Gestor de Tareas Incluidas (Interactivo: Agregar, Editar, Subir, Bajar, Eliminar) -->
+                <div style="grid-column:1/-1;">
+                  <div class="task-manager-block">
+                    <div class="task-manager-header">
+                      <label>✅ Tareas Incluidas en este Servicio</label>
+                      <span id="sIncludedCount" style="font-size:11px; color:var(--text-muted);">0 tareas</span>
+                    </div>
+                    <div id="sIncludedList" class="task-items-list">
+                      <!-- Render dinámico -->
+                    </div>
+                    <div class="task-add-bar">
+                      <input type="text" id="sNewIncludedInput" class="task-add-input" placeholder="Nueva tarea incluida (ej. Limpieza de zócalos y marcos)..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addServiceTask('included');}">
+                      <button type="button" class="task-add-btn" onclick="addServiceTask('included')">+ Agregar Tarea</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Gestor de Tareas Excluidas (Interactivo: Agregar, Editar, Subir, Bajar, Eliminar) -->
+                <div style="grid-column:1/-1;">
+                  <div class="task-manager-block">
+                    <div class="task-manager-header">
+                      <label>❌ Tareas Excluidas / Consideradas Extras</label>
+                      <span id="sExcludedCount" style="font-size:11px; color:var(--text-muted);">0 tareas</span>
+                    </div>
+                    <div id="sExcludedList" class="task-items-list">
+                      <!-- Render dinámico -->
+                    </div>
+                    <div class="task-add-bar">
+                      <input type="text" id="sNewExcludedInput" class="task-add-input" placeholder="Nueva tarea excluida (ej. Retiro de escombros o pintura)..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addServiceTask('excluded');}">
+                      <button type="button" class="task-add-btn" style="background:#b91c1c;" onclick="addServiceTask('excluded')">+ Agregar Tarea</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Términos y Estado Activo -->
+                <div style="display:flex; flex-direction:column; gap:4px; grid-column:1/-1;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Términos y Políticas Específicas</label>
+                  <textarea id="sTerms" rows="2" placeholder="ej. Cancelación requiere 24h de aviso previo. Las mascotas deben estar aseguradas."></textarea>
+                </div>
+
+                <div style="grid-column:1/-1; display:flex; align-items:center; gap:8px; margin-top:4px;">
+                  <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
+                    <input type="checkbox" id="sActive" checked>
+                    <span>Servicio Activo (Publicado en el catálogo y disponible para nuevas solicitudes)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-actions" style="margin-top:16px;">
+                <button type="button" class="btn-save" onclick="saveServiceForm()">Guardar Servicio</button>
+                <button type="button" class="btn-cancel" onclick="closeServiceForm()">Cancelar</button>
+              </div>
+            </div>
+
+            <!-- Toolbar con buscador -->
+            <div class="table-toolbar" style="margin-top:16px;">
+              <input type="text" class="search-input" placeholder="🔍 Buscar servicios por nombre, descripción o precio..." oninput="filterServices(this.value)">
+            </div>
+
+            <!-- Grilla de Servicios -->
+            <div id="adminServicesGrid" class="dash-grid" style="margin-top:15px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));">
+              <p class="empty">Cargando catálogo de servicios...</p>
+            </div>
+          </div>
+
+          <!-- VISTA 2: EXTRAS GLOBALES -->
+          <div id="catExtrasView" style="display:none;">
+            <!-- Formulario de Extra -->
+            <div id="extraFormPanel" class="form-panel" style="display:none; margin-bottom:20px;">
+              <h3 id="exFormTitle">Agregar / Editar Extra</h3>
+              <input type="hidden" id="exId">
+              <div class="form-grid">
+                <div style="display:flex; flex-direction:column; gap:4px;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Nombre en Español *</label>
+                  <input type="text" id="exNameEs" placeholder="ej. Interior de Horno" required>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:4px;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Nombre en Inglés *</label>
+                  <input type="text" id="exNameEn" placeholder="ej. Inside Oven" required>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:4px;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Precio de Referencia ($) *</label>
+                  <input type="number" id="exPrice" placeholder="40" step="1" required>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:4px;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-sec);">Unidad de Cobro</label>
+                  <select id="exUnit">
+                    <option value="unit">Por Unidad (c/u)</option>
+                    <option value="hourly">Por Hora ($/h)</option>
+                    <option value="service">Por Servicio Completo</option>
+                  </select>
+                </div>
+                <div style="grid-column:1/-1; display:flex; align-items:center; gap:8px;">
+                  <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
+                    <input type="checkbox" id="exActive" checked>
+                    <span>Extra Activo (Visible en el cotizador y formulario de solicitud)</span>
+                  </label>
+                </div>
+              </div>
+              <div class="form-actions" style="margin-top:14px;">
+                <button type="button" class="btn-save" onclick="saveExtraForm()">Guardar Extra</button>
+                <button type="button" class="btn-cancel" onclick="closeExtraForm()">Cancelar</button>
+              </div>
+            </div>
+
+            <!-- Grilla de Extras -->
+            <div id="adminExtrasGrid" class="extras-grid" style="margin-top:15px;">
+              <p class="empty">Cargando extras opcionales...</p>
+            </div>
           </div>
         </div>
 
@@ -469,29 +706,77 @@
           <div id="apptForm" class="form-panel" style="display:none;">
             <h3 id="aFormTitle">Agregar cita</h3>
             <input type="hidden" id="aId">
-            <div class="form-grid">
-              <select id="aClient" required onchange="onClientSelectChange()">
-                <option value="">Seleccionar cliente...</option>
-              </select>
-              <input type="date" id="aDate" required>
-              <input type="text" id="aTime" placeholder="Hora (ej. 09:00 AM)">
-              <div style="display:flex; flex-direction:column; gap:4px; grid-column:1/-1;">
-                <input type="number" id="aPrice" placeholder="Precio a cobrar $ *" required style="grid-column:auto;">
-                <div id="aPriceSuggestionHint" style="display:none; align-items:center; gap:6px; flex-wrap:wrap; background:#f5eaff; border:1px solid #d8b4f8; border-radius:8px; padding:8px 12px; font-size:12px;"></div>
+
+            <div class="appt-form-grid">
+              <!-- SECCIÓN 1: ¿CUÁNDO Y PARA QUIÉN? -->
+              <div class="af-section">
+                <div class="af-section-title">📅 ¿Cuándo y para quién?</div>
+
+                <div class="af-field af-field--full">
+                  <label for="aClient">Cliente asignado <span class="af-req">*</span></label>
+                  <select id="aClient" required onchange="onClientSelectChange()">
+                    <option value="">Seleccionar cliente...</option>
+                  </select>
+                </div>
+
+                <div class="af-row">
+                  <div class="af-field">
+                    <label for="aDate">Fecha de la cita <span class="af-req">*</span></label>
+                    <input type="date" id="aDate" required>
+                  </div>
+                  <div class="af-field">
+                    <label for="aTime">Hora estimada</label>
+                    <input type="text" id="aTime" placeholder="Hora (ej. 09:00 AM)">
+                  </div>
+                </div>
               </div>
-              <select id="aStatus">
-                <option value="pendiente">Estado: Pendiente</option>
-                <option value="en_progreso">Estado: En progreso</option>
-                <option value="pausada">Estado: Pausada</option>
-                <option value="completada">Estado: Completada</option>
-                <option value="cancelada">Estado: Cancelada</option>
-              </select>
-              <select id="aTeam">
-                <option value="">Sin asignar a equipo</option>
-              </select>
-              <input type="text" id="aAddons" placeholder="Adicionales (Horno, Nevera, Persianas...)" oninput="suggestApptPrice()">
-              <input type="text" id="aNotes" placeholder="Notas de la cita">
+
+              <!-- SECCIÓN 2: PRESUPUESTO Y ASIGNACIÓN -->
+              <div class="af-section">
+                <div class="af-section-title">💰 Presupuesto y Asignación</div>
+
+                <div class="af-field af-field--full">
+                  <label for="aPrice">Precio a cobrar ($) <span class="af-req">*</span></label>
+                  <input type="number" id="aPrice" placeholder="Precio a cobrar $ *" required min="0">
+                  <div id="aPriceSuggestionHint" style="display:none; align-items:center; gap:6px; flex-wrap:wrap; background:#f5eaff; border:1px solid #d8b4f8; border-radius:8px; padding:8px 12px; font-size:12px; margin-top:4px;"></div>
+                </div>
+
+                <div class="af-row">
+                  <div class="af-field">
+                    <label for="aStatus">Estado de la cita</label>
+                    <select id="aStatus">
+                      <option value="pendiente">Estado: Pendiente</option>
+                      <option value="en_progreso">Estado: En progreso</option>
+                      <option value="pausada">Estado: Pausada</option>
+                      <option value="completada">Estado: Completada</option>
+                      <option value="cancelada">Estado: Cancelada</option>
+                    </select>
+                  </div>
+                  <div class="af-field">
+                    <label for="aTeam">Asignar a miembro del equipo</label>
+                    <select id="aTeam">
+                      <option value="">Sin asignar a equipo</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SECCIÓN 3: DETALLES DEL TRABAJO -->
+              <div class="af-section af-section--last">
+                <div class="af-section-title">📝 Detalles del Trabajo</div>
+
+                <div class="af-field af-field--full">
+                  <label for="aAddons">Adicionales / extras solicitados</label>
+                  <input type="text" id="aAddons" placeholder="Adicionales (Horno, Nevera, Persianas...)" oninput="suggestApptPrice()">
+                </div>
+
+                <div class="af-field af-field--full">
+                  <label for="aNotes">Notas internas de la cita</label>
+                  <input type="text" id="aNotes" placeholder="Notas de la cita">
+                </div>
+              </div>
             </div>
+
             <div class="form-actions">
               <button class="btn-save" onclick="saveAppointment()">Guardar cita</button>
               <button class="btn-cancel" onclick="toggleForm('apptForm')">Cancelar</button>
@@ -768,10 +1053,10 @@
 
               <div class="qc-addons-label">Adicionales / Extras:</div>
               <div class="qc-addons">
-                <label class="qc-check"><input type="checkbox" id="qcOven" data-price="40" onchange="qcCalculate()"> Horno (+$40)</label>
-                <label class="qc-check"><input type="checkbox" id="qcFridge" data-price="40" onchange="qcCalculate()"> Nevera (+$40)</label>
-                <label class="qc-check"><input type="checkbox" id="qcCabinets" data-price="50" onchange="qcCalculate()"> Gabinetes (+$50)</label>
-                <label class="qc-check"><input type="checkbox" id="qcOverdue" data-price="30" onchange="qcCalculate()"> +30 días sin limpiar (+$30)</label>
+                <label class="qc-check" for="qcOven"><input type="checkbox" id="qcOven" data-price="40" onchange="qcCalculate()"><span class="qc-check-name">Horno</span> <span class="qc-check-price">(+$40)</span></label>
+                <label class="qc-check" for="qcFridge"><input type="checkbox" id="qcFridge" data-price="40" onchange="qcCalculate()"><span class="qc-check-name">Nevera</span> <span class="qc-check-price">(+$40)</span></label>
+                <label class="qc-check" for="qcCabinets"><input type="checkbox" id="qcCabinets" data-price="50" onchange="qcCalculate()"><span class="qc-check-name">Gabinetes</span> <span class="qc-check-price">(+$50)</span></label>
+                <label class="qc-check" for="qcOverdue"><input type="checkbox" id="qcOverdue" data-price="30" onchange="qcCalculate()"><span class="qc-check-name">+30 días sin limpiar</span> <span class="qc-check-price">(+$30)</span></label>
               </div>
 
               <div class="qc-total">
@@ -784,15 +1069,15 @@
               </div>
 
               <!-- PRECIO FINAL EDITABLE -->
-              <div style="background:#fff8ed; border:2px solid #f0c070; border-radius:10px; padding:12px 14px; margin-top:14px; margin-bottom:14px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div class="qc-final-price-card">
+                <div class="qc-final-price-header">
                   <div>
-                    <div style="font-size:11px; font-weight:800; color:#7a5200; text-transform:uppercase; letter-spacing:0.5px;">👑 Precio Final Decidido (Editable)</div>
-                    <div style="font-size:11px; color:#92400e; margin-top:2px;">Anggie tiene la última palabra y puede ajustar el precio final según su criterio</div>
+                    <div class="qc-final-price-tag">👑 Precio Final Decidido (Editable)</div>
+                    <div class="qc-final-price-sub">Anggie tiene la última palabra y puede ajustar el precio final según su criterio</div>
                   </div>
-                  <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:14px; font-weight:800; color:#7a5200;">$</span>
-                    <input type="number" id="qcFinalPriceInput" style="width:100px; padding:6px 8px; border:2px solid #b45309; border-radius:6px; font-size:18px; font-weight:900; color:#7a5200; text-align:center;" placeholder="195">
+                  <div class="qc-final-price-input-wrap">
+                    <span class="qc-currency">$</span>
+                    <input type="number" id="qcFinalPriceInput" placeholder="195" min="0">
                   </div>
                 </div>
               </div>
@@ -838,7 +1123,8 @@
                 </div>
               </div>
 
-              <div class="table-wrap">
+              <!-- Vista Desktop/Tablet: Tabla Comparativa -->
+              <div class="pricing-desktop-view table-wrap">
                 <table class="data-table" style="font-size:13px;" id="pricingRefTable">
                   <thead id="pricingRefTableHead">
                     <!-- Dinámico por JS -->
@@ -849,12 +1135,17 @@
                 </table>
               </div>
 
+              <!-- Vista Móvil: Tarjetas de Tramo Responsivas (Fase 3.3) -->
+              <div class="pricing-mobile-cards" id="pricingRefCards">
+                <!-- Dinámico por JS: Tarjetas por tramo para móvil -->
+              </div>
+
               <!-- PANEL DE REGLAS GENERALES Y COSTOS OPERATIVOS -->
               <div style="margin-top:20px; background:#fafafa; border:1px solid var(--border); border-radius:12px; padding:18px;">
                 <h3 style="font-size:15px; font-weight:800; color:var(--primary); margin:0 0 12px 0;">⚙️ Reglas Operativas, Extras, Recargos y Tarifas por Hora</h3>
-                
+
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px;">
-                  
+
                   <!-- Visita Mínima -->
                   <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:12px;">
                     <label style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-sec); display:block; margin-bottom:4px;">Visita mínima absoluta ($)</label>
@@ -990,7 +1281,7 @@
       </div>
       <div class="modal-body">
         <h4 style="margin-bottom:12px; color:var(--primary);">🔒 Cambiar Contraseña de Acceso</h4>
-        
+
         <div class="form-field-modal">
           <label>Contraseña Actual:</label>
           <input type="password" id="pwdCurrent" placeholder="Tu clave actual">
@@ -1082,6 +1373,81 @@
   </div>
 
   <!-- ============================================
+       5.1 MODAL DE CONFIRMACIÓN EXPLÍCITA: ELIMINAR CLIENTE (FASE 3.1)
+       ============================================ -->
+  <div id="clientDeleteModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 style="color:var(--danger); display:flex; align-items:center; gap:8px; margin:0;">
+          <span>⚠️</span> Confirmar Eliminación
+        </h3>
+        <button type="button" class="modal-close" onclick="closeClientDeleteModal()">✕</button>
+      </div>
+      <div class="modal-body" style="padding:20px;">
+        <p style="font-size:14px; color:var(--text); line-height:1.5; margin-bottom:12px;">
+          ¿Estás seguro de que deseas eliminar permanentemente a <strong id="deleteClientModalName" style="color:var(--primary);">este cliente</strong>?
+        </p>
+        <div style="background:var(--danger-bg); border-left:3px solid var(--danger); padding:10px 14px; border-radius:8px; margin-bottom:20px;">
+          <p style="font-size:12px; color:var(--danger); margin:0; line-height:1.4;">
+            Esta acción removerá el cliente de tu lista activa. Las citas y registros históricos existentes se conservarán en las estadísticas de tu negocio.
+          </p>
+        </div>
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button type="button" class="btn-cancel" onclick="closeClientDeleteModal()" style="min-height:44px; padding:0 18px; font-weight:600;">
+            Cancelar
+          </button>
+          <button type="button" id="btnConfirmDeleteClient" onclick="confirmClientDelete()" class="btn-save" style="min-height:44px; padding:0 18px; background:var(--danger); border-color:var(--danger); font-weight:700;">
+            Sí, eliminar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================
+       5.2 MODAL DE CONFIRMACIÓN EXPLÍCITA: ELIMINAR CITA (FASE 3.4)
+       ============================================ -->
+  <div id="apptDeleteModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 style="color:var(--danger); display:flex; align-items:center; gap:8px; margin:0;">
+          <span>⚠️</span> Confirmar Eliminación de Cita
+        </h3>
+        <button type="button" class="modal-close" onclick="closeApptDeleteModal()">✕</button>
+      </div>
+      <div class="modal-body" style="padding:20px;">
+        <p style="font-size:14px; color:var(--text); line-height:1.5; margin-bottom:12px;">
+          ¿Estás seguro de que deseas eliminar permanentemente la cita de <strong id="deleteApptModalClient" style="color:var(--primary);">este cliente</strong>?
+        </p>
+
+        <!-- Resumen identificable de la cita -->
+        <div style="background:#fcfbfe; border:1px solid var(--border); border-radius:8px; padding:12px 14px; margin-bottom:14px; font-size:13px; line-height:1.5;">
+          <div>📅 <strong>Fecha:</strong> <span id="deleteApptModalDate">—</span> <span id="deleteApptModalTime"></span></div>
+          <div style="margin-top:4px;">💰 <strong>Precio acordado:</strong> <span id="deleteApptModalPrice" style="color:var(--primary); font-weight:700;">$—</span></div>
+          <div id="deleteApptModalAddressWrap" style="margin-top:4px; font-size:12px; color:var(--text-sec); display:none;">
+            📍 <span id="deleteApptModalAddress"></span>
+          </div>
+        </div>
+
+        <div style="background:var(--danger-bg); border-left:3px solid var(--danger); padding:10px 14px; border-radius:8px; margin-bottom:20px;">
+          <p style="font-size:12px; color:var(--danger); margin:0; line-height:1.4;">
+            Esta acción no se puede deshacer. La cita se removerá de tu calendario y de la agenda de trabajo.
+          </p>
+        </div>
+
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button type="button" class="btn-cancel" onclick="closeApptDeleteModal()" style="min-height:44px; padding:0 18px; font-weight:600;">
+            Cancelar
+          </button>
+          <button type="button" id="btnConfirmDeleteAppt" onclick="confirmApptDelete()" class="btn-save" style="min-height:44px; padding:0 18px; background:var(--danger); border-color:var(--danger); font-weight:700;">
+            Sí, eliminar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================
        6. MODAL COTIZADOR DE LEAD (2 COLUMNAS CON TABLA OFICIAL)
        ============================================ -->
   <div id="leadQuoteModal" class="modal-backdrop" style="display:none;">
@@ -1119,6 +1485,36 @@
 
           <!-- COLUMNA PRINCIPAL (COTIZADOR) -->
           <div class="lq-col-main">
+
+            <!-- Tip de Spark para Anggie -->
+            <div id="lqSparkTipWrap" style="margin-bottom:12px;"></div>
+
+            <!-- Selector de Servicio del Catálogo Oficial -->
+            <div style="margin-bottom:12px; background:#fff; border:1px solid #d8b4f8; border-radius:10px; padding:10px 12px; box-shadow:0 2px 6px rgba(49,1,63,0.04);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <label style="font-size:11px; font-weight:800; color:var(--primary); text-transform:uppercase; letter-spacing:0.5px;">🧹 Servicio del Catálogo</label>
+                <span id="lqVersionBadge" style="font-size:10px; font-weight:800; background:#f5eaff; color:var(--primary); padding:2px 8px; border-radius:12px;">Versión 1</span>
+              </div>
+              <select id="lqCatalogServiceSelect" onchange="lqOnCatalogServiceChange(this.value)" style="width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px; font-size:13px; font-weight:700; color:var(--primary); background:#faf8fc;">
+                <!-- Dinámico -->
+              </select>
+            </div>
+
+            <!-- Tareas Personalizables para esta Cotización (Sin modificar plantilla) -->
+            <div style="margin-bottom:14px; background:#ffffff; border:1px solid var(--border); border-radius:10px; padding:10px 12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleQuoteTasksCustomizer()">
+                <span style="font-size:11px; font-weight:800; color:var(--primary);">📋 Tareas para esta Cotización (<span id="lqTasksCountBadge">0</span>)</span>
+                <span id="lqCustomTasksToggleBtn" style="font-size:11px; color:var(--text-sec); font-weight:700;">▼ Ver / Personalizar</span>
+              </div>
+              <div id="lqQuoteTasksBox" style="display:none; margin-top:8px; border-top:1px dashed var(--border); padding-top:8px;">
+                <div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">Personaliza las tareas de esta cotización específica sin alterar la plantilla general:</div>
+                <div id="lqQuoteTasksList" style="display:flex; flex-direction:column; gap:4px; max-height:140px; overflow-y:auto; margin-bottom:8px;"></div>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="lqNewCustomTaskInput" placeholder="Añadir tarea específica (ej: limpiar terraza pequeña)..." style="flex:1; padding:6px 8px; font-size:11px; border:1px solid var(--border); border-radius:6px;" onkeydown="if(event.key==='Enter'){event.preventDefault(); addQuoteCustomTask();}">
+                  <button type="button" onclick="addQuoteCustomTask()" style="background:var(--primary); color:#fff; border:none; padding:6px 10px; font-size:11px; font-weight:700; border-radius:6px; cursor:pointer;">+ Añadir</button>
+                </div>
+              </div>
+            </div>
 
             <!-- Selector de Modalidad -->
             <div class="lq-mode-toggle">
@@ -1341,7 +1737,9 @@
   <!-- Chart.js para métricas financieras -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
   <script src="assets/js/i18n.js"></script>
+  <script src="assets/js/spark.js"></script>
   <script src="assets/js/swipe-cards.js"></script>
+  <script src="assets/js/demo-data.js"></script>
   <script src="assets/js/admin.js"></script>
   <script src="assets/js/inline-logos.js" defer></script>
 </body>

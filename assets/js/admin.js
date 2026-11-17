@@ -141,6 +141,32 @@ function showToast(msg, type = 'success') {
   }, 3000);
 }
 
+function showSyncToast(res, entityLabel = 'Registro', actionLabel = 'guardado') {
+  if (!res) return;
+  if (res.cloudSuccess && res.localSuccess) {
+    showToast(`${entityLabel} ${actionLabel} con éxito ✅`);
+  } else if (res.cloudSuccess && !res.localSuccess) {
+    showToast(`${entityLabel} ${actionLabel} en Supabase, pero falló el almacenamiento local ⚠️`, 'warning');
+  } else if (!res.cloudSuccess && res.localSuccess) {
+    showToast(`${entityLabel} ${actionLabel} localmente. No confirmado en la nube: ${res.error || 'Sin conexión'}`, 'warning');
+  } else {
+    showToast(`Error: No se pudo ${actionLabel} ${entityLabel} (falló en la nube y localmente) ❌`, 'danger');
+  }
+}
+
+function showDeleteSyncToast(res, entityLabel = 'Registro') {
+  if (!res) return;
+  if (res.cloudSuccess && res.localSuccess) {
+    showToast(`${entityLabel} eliminado con éxito ✅`);
+  } else if (res.cloudSuccess && !res.localSuccess) {
+    showToast(`${entityLabel} eliminado en Supabase, pero falló el almacenamiento local ⚠️`, 'warning');
+  } else if (!res.cloudSuccess && res.localSuccess) {
+    showToast(`${entityLabel} eliminado localmente. No confirmado en la nube: ${res.error || 'Sin conexión'}`, 'warning');
+  } else {
+    showToast(`Error: No se pudo eliminar ${entityLabel} (falló en la nube y localmente) ❌`, 'danger');
+  }
+}
+
 // ============================================
 // DATASTORE (PERSISTENCIA LOCAL & CLOUD SYNC)
 // ============================================
@@ -162,7 +188,11 @@ const DataStore = {
     PLANS: 'adsparkling_plans',
     CONTRACTS: 'adsparkling_contracts',
     TEAM: 'adsparkling_team',
-    ASSIGNMENTS: 'adsparkling_assignments'
+    ASSIGNMENTS: 'adsparkling_assignments',
+    GLOBAL_EXTRAS: 'adsparkling_global_extras',
+    QUOTE_SNAPSHOTS: 'adsparkling_quote_snapshots',
+    PENDING_DELETIONS: 'adsparkling_pending_deletions',
+    QUARANTINE_PREFIX: 'adsparkling_quarantine_'
   },
 
   generateUUID() {
@@ -205,49 +235,322 @@ const DataStore = {
       console.warn('Error purging demo data:', e);
     }
   },
-  
-  async cloudQuery(table, method, payload = null) {
-    if (!adminToken) return { error: 'No token' };
+
+  cleanItemForCloud(item) {
+    if (!item || typeof item !== 'object') return item;
+    const clean = { ...item };
+    delete clean._pendingSync;
+    delete clean._localRev;
+    delete clean.clients;
+    return clean;
+  },
+
+  cleanPayloadForCloud(payload) {
+    if (!payload) return payload;
+    if (Array.isArray(payload)) {
+      return payload.map(item => this.cleanItemForCloud(item));
+    }
+    if (typeof payload === 'object') {
+      if (payload.data && typeof payload.data === 'object') {
+        return {
+          ...payload,
+          data: this.cleanItemForCloud(payload.data)
+        };
+      }
+      return this.cleanItemForCloud(payload);
+    }
+    return payload;
+  },
+
+  // COLA SECUENCIAL POR REGISTRO (Garantiza FIFO por tabla + ID sin bloquear otros registros)
+  _recordQueues: new Map(),
+  _activeDeletions: new Set(),
+
+  enqueueRecordOperation(table, id, asyncOp) {
+    if (!table || id === undefined || id === null) {
+      return asyncOp();
+    }
+    const key = `${table}:${String(id)}`;
+    const currentPromise = this._recordQueues.get(key) || Promise.resolve();
+
+    const nextPromise = currentPromise
+      .catch(() => {}) // Un fallo previo no bloquea permanentemente la cola
+      .then(async () => {
+        return await asyncOp();
+      });
+
+    this._recordQueues.set(key, nextPromise);
+
+    const cleanup = () => {
+      if (this._recordQueues.get(key) === nextPromise) {
+        this._recordQueues.delete(key);
+      }
+    };
+    nextPromise.then(cleanup, cleanup);
+
+    return nextPromise;
+  },
+
+  // COLA DE ELIMINACIONES PENDIENTES (Tombstones persistentes)
+  getPendingDeletions() {
     try {
+      return JSON.parse(localStorage.getItem(this.KEYS.PENDING_DELETIONS)) || [];
+    } catch {
+      return [];
+    }
+  },
+
+  setPendingDeletions(list) {
+    try {
+      localStorage.setItem(this.KEYS.PENDING_DELETIONS, JSON.stringify(list || []));
+      return { success: true };
+    } catch (e) {
+      console.error('[DataStore] Error guardando cola de eliminaciones:', e);
+      return { success: false, error: e.message };
+    }
+  },
+
+  addPendingDeletion(table, id) {
+    if (!table || !id) return;
+    const queue = this.getPendingDeletions();
+    const exists = queue.some(item => item.table === table && String(item.id) === String(id));
+    if (!exists) {
+      queue.push({
+        table,
+        id: String(id),
+        timestamp: new Date().toISOString()
+      });
+      this.setPendingDeletions(queue);
+      console.warn(`[Sync] Registrada eliminación pendiente para ${table} id=${id}`);
+    }
+  },
+
+  removePendingDeletion(table, id) {
+    if (!table || !id) return;
+    const key = `${table}:${String(id)}`;
+    // Si hay una eliminación activa en curso para este registro, no interferir
+    if (this._activeDeletions && this._activeDeletions.has(key)) {
+      console.warn(`[Sync] Omitiendo removePendingDeletion para ${key} porque tiene eliminación activa en curso.`);
+      return;
+    }
+    const queue = this.getPendingDeletions().filter(
+      item => !(item.table === table && String(item.id) === String(id))
+    );
+    this.setPendingDeletions(queue);
+  },
+
+  async processPendingDeletions() {
+    if (!adminToken) return;
+    const queueSnapshot = this.getPendingDeletions();
+    if (!queueSnapshot.length) return;
+
+    this._activeDeletions = this._activeDeletions || new Set();
+    const confirmedDeleted = [];
+
+    for (const item of queueSnapshot) {
+      const itemKey = `${item.table}:${String(item.id)}`;
+      this._activeDeletions.add(itemKey);
+      try {
+        const res = await this.enqueueRecordOperation(item.table, item.id, async () => {
+          return await this.cloudQuery(item.table, 'delete', { id: item.id });
+        });
+        if (res && !res.error) {
+          console.log(`[Sync] Eliminación pendiente confirmada en Supabase: ${item.table} id=${item.id}`);
+          confirmedDeleted.push(item);
+        } else {
+          console.warn(`[Sync] Falló confirmación en Supabase para eliminación pendiente ${item.table} id=${item.id}:`, res?.error);
+        }
+      } catch (e) {
+        console.warn(`[Sync] Excepción al procesar eliminación pendiente:`, e);
+      } finally {
+        this._activeDeletions.delete(itemKey);
+      }
+    }
+
+    if (confirmedDeleted.length > 0) {
+      // Re-leer la cola más reciente de localStorage para no sobreescribir nuevos tombstones
+      // que hayan ingresado mientras se ejecutaba el bucle asíncrono
+      const latestQueue = this.getPendingDeletions();
+      const confirmedSet = new Set(confirmedDeleted.map(i => `${i.table}:${String(i.id)}`));
+      const remainingQueue = latestQueue.filter(i => !confirmedSet.has(`${i.table}:${String(i.id)}`));
+      this.setPendingDeletions(remainingQueue);
+    }
+  },
+
+  // REGISTROS ANTIGUOS HUÉRFANOS (Cuarentena y Recuperación Segura)
+  getQuarantinedRecords(table) {
+    try {
+      return JSON.parse(localStorage.getItem(this.KEYS.QUARANTINE_PREFIX + table)) || [];
+    } catch {
+      return [];
+    }
+  },
+
+  archiveOrphans(table, orphans) {
+    if (!orphans || !orphans.length) return;
+    try {
+      const key = this.KEYS.QUARANTINE_PREFIX + table;
+      const existing = this.getQuarantinedRecords(table);
+      const existingIds = new Set(existing.map(o => String(o.id)));
+      const now = new Date().toISOString();
+
+      let addedCount = 0;
+      orphans.forEach(item => {
+        if (item && item.id && !existingIds.has(String(item.id))) {
+          existing.push({
+            ...item,
+            _archivedAt: now,
+            _archiveReason: 'orphan_absent_from_cloud'
+          });
+          existingIds.add(String(item.id));
+          addedCount++;
+        }
+      });
+      if (addedCount > 0) {
+        localStorage.setItem(key, JSON.stringify(existing));
+        console.info(`[Sync] Se archivaron ${addedCount} registros antiguos de '${table}' en cuarentena sin borrarlos.`);
+      }
+    } catch (e) {
+      console.error(`[DataStore] Error archivando registros huérfanos de '${table}':`, e);
+    }
+  },
+
+  restoreQuarantinedRecord(table, id) {
+    const quarantined = this.getQuarantinedRecords(table);
+    const idx = quarantined.findIndex(item => String(item.id) === String(id));
+    if (idx === -1) {
+      return { success: false, error: 'Registro no encontrado en cuarentena' };
+    }
+    const [record] = quarantined.splice(idx, 1);
+    try {
+      localStorage.setItem(this.KEYS.QUARANTINE_PREFIX + table, JSON.stringify(quarantined));
+    } catch (e) {}
+
+    delete record._archivedAt;
+    delete record._archiveReason;
+    record._pendingSync = true;
+    record._localRev = (record._localRev || 0) + 1;
+
+    const tableConfigMap = {
+      leads: this.KEYS.LEADS,
+      clients: this.KEYS.CLIENTS,
+      appointments: this.KEYS.APPTS,
+      expenses: this.KEYS.EXPENSES,
+      reviews: this.KEYS.REVIEWS,
+      plans: this.KEYS.PLANS,
+      contracts: this.KEYS.CONTRACTS,
+      team_members: this.KEYS.TEAM
+    };
+    const listKey = tableConfigMap[table];
+    if (listKey) {
+      const list = this.getList(listKey);
+      list.unshift(record);
+      this.setList(listKey, list);
+    }
+    return { success: true, data: record };
+  },
+
+  async cloudQuery(table, method, payload = null) {
+    if (window.isDemoMode && window.isDemoMode()) {
+      return { success: true, isDemo: true, data: [] };
+    }
+    if (!adminToken) return { error: 'No hay token de sesión activa' };
+    try {
+      const sanitizedPayload = this.cleanPayloadForCloud(payload);
       const res = await fetch('/api/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'query', token: adminToken, table, method, payload })
+        body: JSON.stringify({ action: 'query', token: adminToken, table, method, payload: sanitizedPayload })
       });
-      return await res.json();
+      const data = await res.json().catch(() => ({ error: 'Respuesta inválida del servidor' }));
+      if (!res.ok) {
+        return { error: data.error || `HTTP ${res.status}` };
+      }
+      return data;
     } catch (e) {
       console.error('Cloud Query Error:', e);
-      return { error: e.message };
+      return { error: e.message || 'Error de conexión' };
     }
   },
 
   async hydrateFromCloud() {
-    console.log('Hydrating from cloud...');
-    const tables = ['leads', 'clients', 'appointments', 'expenses', 'reviews', 'plans', 'contracts'];
-    for (const t of tables) {
-      const res = await this.cloudQuery(t, 'select');
-      if (res && res.data) {
-        let key;
-        if(t === 'leads') key = this.KEYS.LEADS;
-        if(t === 'clients') key = this.KEYS.CLIENTS;
-        if(t === 'appointments') key = this.KEYS.APPTS;
-        if(t === 'expenses') key = this.KEYS.EXPENSES;
-        if(t === 'reviews') key = this.KEYS.REVIEWS;
-        if(t === 'plans') key = this.KEYS.PLANS;
-        if(t === 'contracts') key = this.KEYS.CONTRACTS;
-        
-        // Sincronizar datos locales que no están en la nube (ej: leads generados sin internet o en local)
-        const localData = this.getList(key);
-        if (localData && localData.length > 0) {
-          const cloudIds = new Set(res.data.map(item => item.id));
-          const unsynced = localData.filter(item => !cloudIds.has(item.id) && !DEMO_IDS.has(item.id));
-          for (const item of unsynced) {
-            await this.cloudQuery(t, 'upsert', item);
-            res.data.push(item);
+    if (window.isDemoMode && window.isDemoMode()) {
+      console.log('Modo Demo activo: utilizando dataset local persistido.');
+      return;
+    }
+    console.log('Hydrating from cloud (segura: Supabase como fuente central)...');
+
+    // 1. Procesar eliminaciones pendientes antes de descargar el estado de la nube
+    await this.processPendingDeletions();
+
+    const tableConfigs = [
+      { table: 'leads', key: this.KEYS.LEADS },
+      { table: 'clients', key: this.KEYS.CLIENTS },
+      { table: 'appointments', key: this.KEYS.APPTS },
+      { table: 'expenses', key: this.KEYS.EXPENSES },
+      { table: 'reviews', key: this.KEYS.REVIEWS },
+      { table: 'plans', key: this.KEYS.PLANS },
+      { table: 'contracts', key: this.KEYS.CONTRACTS },
+      { table: 'team_members', key: this.KEYS.TEAM }
+    ];
+
+    const pendingDeletions = this.getPendingDeletions();
+    const pendingDeletedKeys = new Set(
+      pendingDeletions.map(d => `${d.table}:${String(d.id)}`)
+    );
+
+    for (const { table, key } of tableConfigs) {
+      const res = await this.cloudQuery(table, 'select');
+      if (res && Array.isArray(res.data)) {
+        // Filtrar registros devueltos por Supabase cuyos IDs estén en cola de eliminación pendiente
+        const cloudRecords = res.data.filter(item => item && !pendingDeletedKeys.has(`${table}:${String(item.id)}`));
+        const cloudMap = new Map(cloudRecords.map(item => [String(item.id), item]));
+        const localData = this.getList(key) || [];
+
+        const activeList = [];
+        const orphansToArchive = [];
+
+        const localMap = new Map(
+          localData
+            .filter(item => item && item.id && !pendingDeletedKeys.has(`${table}:${String(item.id)}`))
+            .map(item => [String(item.id), item])
+        );
+
+        // A. Integrar registros de Supabase (fuente autoritativa)
+        for (const cloudItem of cloudRecords) {
+          const localItem = localMap.get(String(cloudItem.id));
+          if (localItem && localItem._pendingSync === true) {
+            // El cliente tiene cambios locales más recientes aún no confirmados
+            activeList.push(localItem);
+          } else {
+            activeList.push(cloudItem);
           }
         }
-        
-        this.setList(key, res.data);
+
+        // B. Procesar registros locales que NO están en Supabase
+        for (const localItem of localData) {
+          if (!localItem || !localItem.id) continue;
+          const idStr = String(localItem.id);
+          if (pendingDeletedKeys.has(`${table}:${idStr}`)) continue; // Eliminado localmente
+          if (cloudMap.has(idStr)) continue; // Ya procesado en el bucle A
+
+          if (localItem._pendingSync === true) {
+            // Creado legítimamente offline y pendiente de sincronización
+            activeList.push(localItem);
+          } else {
+            // Registro antiguo huérfano sin evidencia de modificación local:
+            // Se conserva sin borrar en cuarentena, pero NO contamina la lista activa ni estadísticas
+            orphansToArchive.push(localItem);
+          }
+        }
+
+        if (orphansToArchive.length > 0) {
+          this.archiveOrphans(table, orphansToArchive);
+        }
+
+        this.setList(key, activeList);
+      } else if (res && res.error) {
+        console.warn(`[Hydrate] No se pudo sincronizar '${table}' desde Supabase:`, res.error);
       }
     }
   },
@@ -266,7 +569,7 @@ const DataStore = {
   },
 
   seedInitialData() {
-    // Planes oficiales
+    // Planes y Catálogo de Servicios oficiales
     if (!localStorage.getItem(this.KEYS.PLANS)) {
       const initialPlans = [
         {
@@ -359,68 +662,220 @@ const DataStore = {
   },
 
   setList(key, items) {
-    localStorage.setItem(key, JSON.stringify(items));
+    try {
+      localStorage.setItem(key, JSON.stringify(items));
+      return { success: true };
+    } catch (e) {
+      console.error(`[DataStore] Error guardando en localStorage clave '${key}':`, e);
+      return { success: false, error: e.message || 'Error de almacenamiento local' };
+    }
   },
 
-// Leads
+  _buildResult(localSuccess, cloudSuccess, data, cloudError = null, isNew = undefined) {
+    const errorMsg = (cloudSuccess && !localSuccess)
+      ? 'Confirmado en Supabase, pero falló el almacenamiento local (localStorage)'
+      : (!cloudSuccess && localSuccess)
+      ? (cloudError || 'Sin conexión a Supabase')
+      : (!cloudSuccess && !localSuccess)
+      ? `Fallo crítico: Error en Supabase (${cloudError || 'sin conexión'}) y falló localStorage`
+      : null;
+
+    const res = {
+      success: cloudSuccess && localSuccess,
+      cloudSuccess,
+      localSuccess,
+      data,
+      error: errorMsg
+    };
+    if (isNew !== undefined) res.isNew = isNew;
+    return res;
+  },
+
+  // Leads
   getLeads() { return this.getList(this.KEYS.LEADS); },
-  saveLead(lead) {
+  async saveLead(lead) {
     lead.id = lead.id || this.generateUUID();
     lead.created_at = lead.created_at || new Date().toISOString();
     lead.status = lead.status || 'nuevo';
+    lead._localRev = (lead._localRev || 0) + 1;
+    const currentRev = lead._localRev;
+    lead._pendingSync = true;
     const leads = this.getLeads();
-    leads.unshift(lead);
-    this.setList(this.KEYS.LEADS, leads);
+    const idx = leads.findIndex(l => l.id == lead.id);
+    if (idx !== -1) {
+      leads[idx] = { ...lead };
+    } else {
+      leads.unshift(lead);
+    }
+    const localRes = this.setList(this.KEYS.LEADS, leads);
+    let localSuccess = localRes.success;
 
-    this.cloudQuery('leads', 'insert', [lead]);
-    return lead;
+    return await this.enqueueRecordOperation('leads', lead.id, async () => {
+      const cleanLead = this.cleanItemForCloud(lead);
+      const res = await this.cloudQuery('leads', 'insert', [cleanLead]);
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('leads', lead.id);
+        const currentLeads = this.getLeads();
+        const saved = currentLeads.find(l => l.id == lead.id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.LEADS, currentLeads);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, lead, null);
+      }
+      return this._buildResult(localSuccess, false, lead, res?.error);
+    });
   },
-  updateLead(id, updates) {
+  async updateLead(id, updates) {
     const leads = this.getLeads();
     const idx = leads.findIndex(l => l.id == id);
-    if (idx !== -1) {
-      leads[idx] = { ...leads[idx], ...updates, updated_at: new Date().toISOString() };
-      this.setList(this.KEYS.LEADS, leads);
-      this.cloudQuery('leads', 'update', { id, data: updates });
+    if (idx === -1) {
+      return this._buildResult(false, false, null, 'Lead no encontrado');
     }
+
+    const nextRev = (leads[idx]._localRev || 0) + 1;
+    leads[idx] = { ...leads[idx], ...updates, updated_at: new Date().toISOString(), _localRev: nextRev, _pendingSync: true };
+    const currentRev = nextRev;
+    const localRes = this.setList(this.KEYS.LEADS, leads);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('leads', id, async () => {
+      const cleanUpdates = this.cleanItemForCloud(updates);
+      const res = await this.cloudQuery('leads', 'update', { id, data: cleanUpdates });
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('leads', id);
+        const currentLeads = this.getLeads();
+        const saved = currentLeads.find(l => l.id == id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.LEADS, currentLeads);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, leads[idx], null);
+      }
+      return this._buildResult(localSuccess, false, leads[idx], res?.error);
+    });
   },
-  deleteLead(id) {
+  async deleteLead(id) {
     const leads = this.getLeads().filter(l => l.id != id);
-    this.setList(this.KEYS.LEADS, leads);
-    this.cloudQuery('leads', 'delete', { id });
+    const localRes = this.setList(this.KEYS.LEADS, leads);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('leads', id, async () => {
+      const res = await this.cloudQuery('leads', 'delete', { id });
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('leads', id);
+        return this._buildResult(localSuccess, true, null, null);
+      }
+      this.addPendingDeletion('leads', id);
+      return this._buildResult(localSuccess, false, null, res?.error);
+    });
   },
 
   // Clientes
   getClients() { return this.getList(this.KEYS.CLIENTS); },
-  saveClient(client) {
+  async saveClient(client) {
     const clients = this.getClients();
+    let isNew = false;
+    let currentRev = 1;
     if (client.id) {
       const idx = clients.findIndex(c => c.id == client.id);
-      if (idx !== -1) clients[idx] = { ...clients[idx], ...client };
-      else clients.push(client);
+      if (idx !== -1) {
+        currentRev = (clients[idx]._localRev || 0) + 1;
+        client._localRev = currentRev;
+        client._pendingSync = true;
+        clients[idx] = { ...clients[idx], ...client };
+      } else {
+        client._localRev = 1;
+        client._pendingSync = true;
+        clients.push(client);
+      }
     } else {
+      isNew = true;
       client.id = this.generateUUID();
       client.created_at = new Date().toISOString();
       client.status = client.status || 'activo';
+      client._localRev = 1;
+      currentRev = 1;
+      client._pendingSync = true;
       clients.push(client);
     }
-    this.setList(this.KEYS.CLIENTS, clients);
-    this.cloudQuery('clients', 'upsert', [client]);
-    return client;
+    const localRes = this.setList(this.KEYS.CLIENTS, clients);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('clients', client.id, async () => {
+      const cleanClient = this.cleanItemForCloud(client);
+      const res = await this.cloudQuery('clients', 'upsert', [cleanClient]);
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('clients', client.id);
+        const currentClients = this.getClients();
+        const saved = currentClients.find(c => c.id === client.id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.CLIENTS, currentClients);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, client, null, isNew);
+      }
+      return this._buildResult(localSuccess, false, client, res?.error, isNew);
+    });
   },
-  updateClient(id, updates) {
+  async updateClient(id, updates) {
     const clients = this.getClients();
     const idx = clients.findIndex(c => c.id == id);
-    if (idx !== -1) {
-      clients[idx] = { ...clients[idx], ...updates, updated_at: new Date().toISOString() };
-      this.setList(this.KEYS.CLIENTS, clients);
-      this.cloudQuery('clients', 'update', { id, data: updates });
+    if (idx === -1) {
+      return this._buildResult(false, false, null, 'Cliente no encontrado');
     }
+
+    const currentRev = (clients[idx]._localRev || 0) + 1;
+    clients[idx] = { ...clients[idx], ...updates, updated_at: new Date().toISOString(), _localRev: currentRev, _pendingSync: true };
+    const localRes = this.setList(this.KEYS.CLIENTS, clients);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('clients', id, async () => {
+      const cleanUpdates = this.cleanItemForCloud(updates);
+      const res = await this.cloudQuery('clients', 'update', { id, data: cleanUpdates });
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('clients', id);
+        const currentClients = this.getClients();
+        const saved = currentClients.find(c => c.id == id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.CLIENTS, currentClients);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, clients[idx], null);
+      }
+      return this._buildResult(localSuccess, false, clients[idx], res?.error);
+    });
   },
-  deleteClient(id) {
+  async deleteClient(id) {
     const clients = this.getClients().filter(c => c.id != id);
-    this.setList(this.KEYS.CLIENTS, clients);
-    this.cloudQuery('clients', 'delete', { id });
+    const localRes = this.setList(this.KEYS.CLIENTS, clients);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('clients', id, async () => {
+      const res = await this.cloudQuery('clients', 'delete', { id });
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('clients', id);
+        return this._buildResult(localSuccess, true, null, null);
+      }
+      this.addPendingDeletion('clients', id);
+      return this._buildResult(localSuccess, false, null, res?.error);
+    });
   },
 
   // Citas
@@ -432,19 +887,34 @@ const DataStore = {
       return { ...a, clients: { name: client.name || 'Sin asignar', address: client.address || '', phone: client.phone || '' } };
     });
   },
-  saveAppointment(appt) {
+  async saveAppointment(appt) {
     const appts = this.getList(this.KEYS.APPTS);
+    let isNew = false;
+    let currentRev = 1;
     if (appt.id) {
       const idx = appts.findIndex(a => a.id == appt.id);
-      if (idx !== -1) appts[idx] = { ...appts[idx], ...appt };
-      else appts.unshift(appt);
+      if (idx !== -1) {
+        currentRev = (appts[idx]._localRev || 0) + 1;
+        appt._localRev = currentRev;
+        appt._pendingSync = true;
+        appts[idx] = { ...appts[idx], ...appt };
+      } else {
+        appt._localRev = 1;
+        appt._pendingSync = true;
+        appts.unshift(appt);
+      }
     } else {
+      isNew = true;
       appt.id = this.generateUUID();
       appt.created_at = new Date().toISOString();
       appt.status = appt.status || 'pendiente';
+      appt._localRev = 1;
+      currentRev = 1;
+      appt._pendingSync = true;
       appts.unshift(appt);
     }
-    this.setList(this.KEYS.APPTS, appts);
+    const localRes = this.setList(this.KEYS.APPTS, appts);
+    let localSuccess = localRes.success;
 
     // Actualizar fecha última/próxima visita en el cliente
     const clients = this.getClients();
@@ -455,137 +925,478 @@ const DataStore = {
       this.setList(this.KEYS.CLIENTS, clients);
     }
 
-    const cleanAppt = { ...appt };
-    delete cleanAppt.clients;
-    this.cloudQuery('appointments', 'upsert', [cleanAppt]);
-    return appt;
+    return await this.enqueueRecordOperation('appointments', appt.id, async () => {
+      const cleanAppt = this.cleanItemForCloud(appt);
+      const res = await this.cloudQuery('appointments', 'upsert', [cleanAppt]);
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('appointments', appt.id);
+        const currentAppts = this.getList(this.KEYS.APPTS);
+        const saved = currentAppts.find(a => a.id === appt.id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.APPTS, currentAppts);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, appt, null, isNew);
+      }
+      return this._buildResult(localSuccess, false, appt, res?.error, isNew);
+    });
   },
-  updateAppointmentStatus(id, newStatus) {
+  async updateAppointmentStatus(id, newStatus) {
     const appts = this.getList(this.KEYS.APPTS);
     const idx = appts.findIndex(a => a.id == id);
-    if (idx !== -1) {
-      appts[idx].status = newStatus;
-      this.setList(this.KEYS.APPTS, appts);
-      if (newStatus === 'completada') {
-        const clients = this.getClients();
-        const cIdx = clients.findIndex(c => c.id == appts[idx].client_id);
-        if (cIdx !== -1) {
-          clients[cIdx].last_visit = appts[idx].date;
-          this.setList(this.KEYS.CLIENTS, clients);
-        }
-      }
-      this.cloudQuery('appointments', 'update', { id, data: { status: newStatus } });
+    if (idx === -1) {
+      return this._buildResult(false, false, null, 'Cita no encontrada');
     }
+
+    const currentRev = (appts[idx]._localRev || 0) + 1;
+    appts[idx].status = newStatus;
+    appts[idx]._localRev = currentRev;
+    appts[idx]._pendingSync = true;
+    const localRes = this.setList(this.KEYS.APPTS, appts);
+    let localSuccess = localRes.success;
+
+    if (newStatus === 'completada') {
+      const clients = this.getClients();
+      const cIdx = clients.findIndex(c => c.id == appts[idx].client_id);
+      if (cIdx !== -1) {
+        clients[cIdx].last_visit = appts[idx].date;
+        this.setList(this.KEYS.CLIENTS, clients);
+      }
+    }
+
+    return await this.enqueueRecordOperation('appointments', id, async () => {
+      const res = await this.cloudQuery('appointments', 'update', { id, data: { status: newStatus } });
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('appointments', id);
+        const currentAppts = this.getList(this.KEYS.APPTS);
+        const saved = currentAppts.find(a => a.id == id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.APPTS, currentAppts);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, appts[idx], null);
+      }
+      return this._buildResult(localSuccess, false, appts[idx], res?.error);
+    });
   },
-  deleteAppointment(id) {
+  async deleteAppointment(id) {
     const appts = this.getList(this.KEYS.APPTS).filter(a => a.id != id);
-    this.setList(this.KEYS.APPTS, appts);
-    this.cloudQuery('appointments', 'delete', { id });
+    const localRes = this.setList(this.KEYS.APPTS, appts);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('appointments', id, async () => {
+      const res = await this.cloudQuery('appointments', 'delete', { id });
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('appointments', id);
+        return this._buildResult(localSuccess, true, null, null);
+      }
+      this.addPendingDeletion('appointments', id);
+      return this._buildResult(localSuccess, false, null, res?.error);
+    });
   },
 
   // Equipo (Team Members)
   getTeam() { return this.getList(this.KEYS.TEAM); },
-  saveTeamMember(member) {
+  async saveTeamMember(member) {
     const team = this.getTeam();
+    let isNew = false;
+    let currentRev = 1;
     if (member.id) {
       const idx = team.findIndex(t => t.id == member.id);
-      if (idx !== -1) team[idx] = { ...team[idx], ...member };
-      else team.push(member);
+      if (idx !== -1) {
+        currentRev = (team[idx]._localRev || 0) + 1;
+        member._localRev = currentRev;
+        member._pendingSync = true;
+        team[idx] = { ...team[idx], ...member };
+      } else {
+        member._localRev = 1;
+        member._pendingSync = true;
+        team.push(member);
+      }
     } else {
+      isNew = true;
       member.id = this.generateUUID();
       member.created_at = new Date().toISOString();
       member.active = member.active !== false;
+      member._localRev = 1;
+      currentRev = 1;
+      member._pendingSync = true;
       team.push(member);
     }
-    this.setList(this.KEYS.TEAM, team);
-    this.cloudQuery('team_members', 'upsert', [member]);
-    return member;
+    const localRes = this.setList(this.KEYS.TEAM, team);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('team_members', member.id, async () => {
+      const cleanMember = this.cleanItemForCloud(member);
+      const res = await this.cloudQuery('team_members', 'upsert', [cleanMember]);
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('team_members', member.id);
+        const currentTeam = this.getTeam();
+        const saved = currentTeam.find(t => t.id === member.id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.TEAM, currentTeam);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, member, null, isNew);
+      }
+      return this._buildResult(localSuccess, false, member, res?.error, isNew);
+    });
   },
-  deleteTeamMember(id) {
+  async deleteTeamMember(id) {
     const team = this.getTeam().filter(t => t.id != id);
-    this.setList(this.KEYS.TEAM, team);
-    this.cloudQuery('team_members', 'delete', { id });
+    const localRes = this.setList(this.KEYS.TEAM, team);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('team_members', id, async () => {
+      const res = await this.cloudQuery('team_members', 'delete', { id });
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('team_members', id);
+        return this._buildResult(localSuccess, true, null, null);
+      }
+      this.addPendingDeletion('team_members', id);
+      return this._buildResult(localSuccess, false, null, res?.error);
+    });
   },
 
   // Gastos
   getExpenses() { return this.getList(this.KEYS.EXPENSES); },
-  saveExpense(exp) {
-    exp.id = exp.id || this.generateUUID();
-    exp.created_at = new Date().toISOString();
+  async saveExpense(exp) {
     const exps = this.getExpenses();
-    exps.unshift(exp);
-    this.setList(this.KEYS.EXPENSES, exps);
-    this.cloudQuery('expenses', 'insert', [exp]);
-    return exp;
+    let isNew = false;
+    let currentRev = 1;
+    if (exp.id) {
+      const idx = exps.findIndex(e => e.id == exp.id);
+      if (idx !== -1) {
+        currentRev = (exps[idx]._localRev || 0) + 1;
+        exp._localRev = currentRev;
+        exp._pendingSync = true;
+        exps[idx] = { ...exps[idx], ...exp };
+      } else {
+        exp._localRev = 1;
+        exp._pendingSync = true;
+        exps.unshift(exp);
+      }
+    } else {
+      isNew = true;
+      exp.id = this.generateUUID();
+      exp.created_at = new Date().toISOString();
+      exp._localRev = 1;
+      currentRev = 1;
+      exp._pendingSync = true;
+      exps.unshift(exp);
+    }
+    const localRes = this.setList(this.KEYS.EXPENSES, exps);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('expenses', exp.id, async () => {
+      const cleanExp = this.cleanItemForCloud(exp);
+      const res = await this.cloudQuery('expenses', 'upsert', [cleanExp]);
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('expenses', exp.id);
+        const currentExps = this.getExpenses();
+        const saved = currentExps.find(e => e.id === exp.id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.EXPENSES, currentExps);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, exp, null, isNew);
+      }
+      return this._buildResult(localSuccess, false, exp, res?.error, isNew);
+    });
   },
-  deleteExpense(id) {
+  async deleteExpense(id) {
     const exps = this.getExpenses().filter(e => e.id != id);
-    this.setList(this.KEYS.EXPENSES, exps);
-    this.cloudQuery('expenses', 'delete', { id });
+    const localRes = this.setList(this.KEYS.EXPENSES, exps);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('expenses', id, async () => {
+      const res = await this.cloudQuery('expenses', 'delete', { id });
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('expenses', id);
+        return this._buildResult(localSuccess, true, null, null);
+      }
+      this.addPendingDeletion('expenses', id);
+      return this._buildResult(localSuccess, false, null, res?.error);
+    });
   },
 
   // Reseñas
   getReviews() { return this.getList(this.KEYS.REVIEWS); },
-  saveReview(review) {
+  async saveReview(review) {
     review.id = review.id || this.generateUUID();
     review.created_at = review.created_at || new Date().toISOString();
     review.status = review.status || 'pendiente';
+    review._localRev = (review._localRev || 0) + 1;
+    const currentRev = review._localRev;
+    review._pendingSync = true;
     const reviews = this.getReviews();
     reviews.unshift(review);
-    this.setList(this.KEYS.REVIEWS, reviews);
-    this.cloudQuery('reviews', 'insert', [review]);
-    return review;
+    const localRes = this.setList(this.KEYS.REVIEWS, reviews);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('reviews', review.id, async () => {
+      const cleanReview = this.cleanItemForCloud(review);
+      const res = await this.cloudQuery('reviews', 'insert', [cleanReview]);
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('reviews', review.id);
+        const current = this.getReviews();
+        const saved = current.find(r => r.id === review.id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.REVIEWS, current);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, review, null);
+      }
+      return this._buildResult(localSuccess, false, review, res?.error);
+    });
   },
-  updateReview(id, updates) {
+  async updateReview(id, updates) {
     const reviews = this.getReviews();
     const idx = reviews.findIndex(r => r.id == id);
-    if (idx !== -1) {
-      reviews[idx] = { ...reviews[idx], ...updates };
-      this.setList(this.KEYS.REVIEWS, reviews);
-      this.cloudQuery('reviews', 'update', { id, data: updates });
+    if (idx === -1) {
+      return this._buildResult(false, false, null, 'Reseña no encontrada');
     }
+
+    const currentRev = (reviews[idx]._localRev || 0) + 1;
+    reviews[idx] = { ...reviews[idx], ...updates, _localRev: currentRev, _pendingSync: true };
+    const localRes = this.setList(this.KEYS.REVIEWS, reviews);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('reviews', id, async () => {
+      const cleanUpdates = this.cleanItemForCloud(updates);
+      const res = await this.cloudQuery('reviews', 'update', { id, data: cleanUpdates });
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('reviews', id);
+        const current = this.getReviews();
+        const saved = current.find(r => r.id == id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.REVIEWS, current);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, reviews[idx], null);
+      }
+      return this._buildResult(localSuccess, false, reviews[idx], res?.error);
+    });
   },
-  deleteReview(id) {
+  async deleteReview(id) {
     const reviews = this.getReviews().filter(r => r.id != id);
-    this.setList(this.KEYS.REVIEWS, reviews);
-    this.cloudQuery('reviews', 'delete', { id });
+    const localRes = this.setList(this.KEYS.REVIEWS, reviews);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('reviews', id, async () => {
+      const res = await this.cloudQuery('reviews', 'delete', { id });
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('reviews', id);
+        return this._buildResult(localSuccess, true, null, null);
+      }
+      this.addPendingDeletion('reviews', id);
+      return this._buildResult(localSuccess, false, null, res?.error);
+    });
   },
 
-  // Planes
+  // Planes y Catálogo de Servicios
   getPlans() { return this.getList(this.KEYS.PLANS); },
-  savePlan(plan) {
+  async savePlan(plan) {
     const plans = this.getPlans();
+    let currentRev = 1;
     if (plan.id) {
       const idx = plans.findIndex(p => p.id == plan.id);
-      if (idx !== -1) plans[idx] = { ...plans[idx], ...plan };
-      else plans.push(plan);
+      if (idx !== -1) {
+        currentRev = (plans[idx]._localRev || 0) + 1;
+        plan._localRev = currentRev;
+        plan._pendingSync = true;
+        plans[idx] = { ...plans[idx], ...plan };
+      } else {
+        plan._localRev = 1;
+        plan._pendingSync = true;
+        plans.push(plan);
+      }
     } else {
       plan.id = this.generateUUID();
       plan.created_at = new Date().toISOString();
-      plan.active = plan.active !== false; // Default to true if undefined
+      plan.active = plan.active !== false;
+      plan._localRev = 1;
+      currentRev = 1;
+      plan._pendingSync = true;
       plans.push(plan);
     }
-    this.setList(this.KEYS.PLANS, plans);
-    this.cloudQuery('plans', 'upsert', [plan]);
-    return plan;
+    const localRes = this.setList(this.KEYS.PLANS, plans);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('plans', plan.id, async () => {
+      const cloudPayload = {
+        id: plan.id,
+        name: plan.name || plan.name_es || 'Servicio',
+        frequency: String(plan.frequency || '15'),
+        price: parseFloat(plan.price || plan.base_price || 0),
+        included: Array.isArray(plan.included) ? plan.included : (Array.isArray(plan.included_tasks) ? plan.included_tasks.map(t => typeof t === 'string' ? t : (t.text_es || t.text_en || '')) : []),
+        excluded: Array.isArray(plan.excluded) ? plan.excluded : (Array.isArray(plan.excluded_tasks) ? plan.excluded_tasks.map(t => typeof t === 'string' ? t : (t.text_es || t.text_en || '')) : []),
+        terms: plan.terms || plan.terms_es || '',
+        active: plan.active !== false
+      };
+      const res = await this.cloudQuery('plans', 'upsert', [cloudPayload]);
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('plans', plan.id);
+        const current = this.getPlans();
+        const saved = current.find(p => p.id === plan.id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.PLANS, current);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, plan, null);
+      }
+      return this._buildResult(localSuccess, false, plan, res?.error);
+    });
+  },
+  async deletePlan(id) {
+    const plans = this.getPlans().filter(p => p.id != id);
+    const localRes = this.setList(this.KEYS.PLANS, plans);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('plans', id, async () => {
+      const res = await this.cloudQuery('plans', 'delete', { id });
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('plans', id);
+        return this._buildResult(localSuccess, true, null, null);
+      }
+      this.addPendingDeletion('plans', id);
+      return this._buildResult(localSuccess, false, null, res?.error);
+    });
+  },
+
+  // Extras Opcionales Globales
+  getGlobalExtras() { return this.getList(this.KEYS.GLOBAL_EXTRAS); },
+  saveGlobalExtra(extra) {
+    const extras = this.getGlobalExtras();
+    if (extra.id) {
+      const idx = extras.findIndex(e => e.id == extra.id);
+      if (idx !== -1) extras[idx] = { ...extras[idx], ...extra };
+      else extras.push(extra);
+    } else {
+      extra.id = this.generateUUID();
+      extra.created_at = new Date().toISOString();
+      extra.active = extra.active !== false;
+      extras.push(extra);
+    }
+    this.setList(this.KEYS.GLOBAL_EXTRAS, extras);
+    return extra;
+  },
+  deleteGlobalExtra(id) {
+    const extras = this.getGlobalExtras().filter(e => e.id != id);
+    this.setList(this.KEYS.GLOBAL_EXTRAS, extras);
+  },
+
+  // Snapshots Históricos de Cotizaciones
+  getQuoteSnapshots(leadId = null) {
+    const list = this.getList(this.KEYS.QUOTE_SNAPSHOTS);
+    if (!leadId) return list;
+    return list.filter(q => q.lead_id === leadId);
+  },
+  saveQuoteSnapshot(snapshot) {
+    snapshot.id = snapshot.id || this.generateUUID();
+    snapshot.created_at = snapshot.created_at || new Date().toISOString();
+    const existing = this.getQuoteSnapshots(snapshot.lead_id);
+    snapshot.version = existing.length + 1;
+
+    const allSnapshots = this.getList(this.KEYS.QUOTE_SNAPSHOTS);
+    allSnapshots.unshift(snapshot);
+    this.setList(this.KEYS.QUOTE_SNAPSHOTS, allSnapshots);
+
+    // Registro compatible con la tabla quotes de Supabase
+    const parsedSqft = parseInt(snapshot.size_sqft, 10);
+    const validSqft = (!isNaN(parsedSqft) && parsedSqft > 0) ? parsedSqft : null;
+
+    if (validSqft !== null) {
+      const cloudQuote = {
+        id: snapshot.id,
+        size_sqft: validSqft,
+        frequency: String(snapshot.frequency || '15'),
+        base_price: Math.round(snapshot.suggested_price || 0),
+        addons: Array.isArray(snapshot.selected_extras) ? snapshot.selected_extras.map(e => `${e.name || e.id} ($${e.price})`) : [],
+        total_price: Math.round(snapshot.final_price || 0)
+      };
+      this.cloudQuery('quotes', 'insert', [cloudQuote]);
+    }
+    return snapshot;
   },
 
   // Contracts
   getContracts() { return this.getList(this.KEYS.CONTRACTS); },
-  saveContract(contract) {
+  async saveContract(contract) {
     const contracts = this.getContracts();
+    let currentRev = 1;
     if (contract.id) {
       const idx = contracts.findIndex(c => c.id == contract.id);
-      if (idx !== -1) contracts[idx] = { ...contracts[idx], ...contract };
-      else contracts.push(contract);
+      if (idx !== -1) {
+        currentRev = (contracts[idx]._localRev || 0) + 1;
+        contract._localRev = currentRev;
+        contract._pendingSync = true;
+        contracts[idx] = { ...contracts[idx], ...contract };
+      } else {
+        contract._localRev = 1;
+        contract._pendingSync = true;
+        contracts.push(contract);
+      }
     } else {
       contract.id = this.generateUUID();
       contract.created_at = new Date().toISOString();
+      contract._localRev = 1;
+      currentRev = 1;
+      contract._pendingSync = true;
       contracts.push(contract);
     }
-    this.setList(this.KEYS.CONTRACTS, contracts);
-    this.cloudQuery('contracts', 'upsert', [contract]);
-    return contract;
+    const localRes = this.setList(this.KEYS.CONTRACTS, contracts);
+    let localSuccess = localRes.success;
+
+    return await this.enqueueRecordOperation('contracts', contract.id, async () => {
+      const cleanContract = this.cleanItemForCloud(contract);
+      const res = await this.cloudQuery('contracts', 'upsert', [cleanContract]);
+      const cloudSuccess = !!(res && !res.error);
+
+      if (cloudSuccess) {
+        this.removePendingDeletion('contracts', contract.id);
+        const current = this.getContracts();
+        const saved = current.find(c => c.id === contract.id);
+        if (saved && saved._localRev === currentRev) {
+          delete saved._pendingSync;
+          const updateLocalRes = this.setList(this.KEYS.CONTRACTS, current);
+          if (!updateLocalRes.success) localSuccess = false;
+        }
+        return this._buildResult(localSuccess, true, contract, null);
+      }
+      return this._buildResult(localSuccess, false, contract, res?.error);
+    });
   },
   getActiveContractForClient(clientId) {
     const contracts = this.getContracts();
@@ -600,6 +1411,27 @@ const DataStore = {
 // AUTENTICACIÓN & LOGIN
 // ============================================
 function checkAuth() {
+  if (window.isDemoMode && window.isDemoMode()) {
+    if (window.renderDemoBanner) window.renderDemoBanner('admin');
+    if (!adminToken) {
+      adminToken = 'demo-token-adsparkling-2026';
+      sessionStorage.setItem('admin_token', adminToken);
+    }
+    const loginScreen = document.getElementById('loginScreen');
+    const adminApp = document.getElementById('adminApp');
+    if (loginScreen) loginScreen.style.display = 'none';
+    if (adminApp) adminApp.style.display = 'block';
+    if (window.seedDemoDataIntoDataStore) {
+      window.seedDemoDataIntoDataStore();
+    }
+    try {
+      loadDashboard();
+    } catch (err) {
+      console.warn('Dashboard load warning in demo:', err);
+    }
+    return;
+  }
+
   const isLogged = DataStore.isLoggedIn();
   const loginScreen = document.getElementById('loginScreen');
   const adminApp = document.getElementById('adminApp');
@@ -633,9 +1465,19 @@ async function handleLogin(e) {
 
   if (!entered) {
     if (errorMsg) {
-      errorMsg.textContent = 'Por favor ingresa tu contraseña.';
+      errorMsg.textContent = 'Por favor ingresa tu contraseña o usa el botón Modo Demo.';
       errorMsg.style.display = 'block';
     }
+    return;
+  }
+
+  // Si ya se encuentra en modo demostración libre:
+  if (window.isDemoMode && window.isDemoMode()) {
+    if (window.enableDemoMode) window.enableDemoMode('admin');
+    DataStore.setLoggedIn('demo-token-adsparkling-2026');
+    if (input) input.value = '';
+    checkAuth();
+    showToast('¡Bienvenida al Panel en Modo Demostración! ✨');
     return;
   }
 
@@ -666,18 +1508,30 @@ async function handleLogin(e) {
       }
     }
 
-    const errData = await res.json().catch(() => ({}));
-    if (errorMsg) {
-      errorMsg.textContent = errData.error || 'Contraseña incorrecta. Por favor intenta de nuevo.';
-      errorMsg.style.display = 'block';
-    }
-    if (input) input.focus();
+    // ACCESO LIBRE EN DEMOSTRACIÓN:
+    // Si la contraseña no es la de producción de Supabase, se da acceso demo seguro
+    console.info('Acceso con contraseña libre concedido en modo demostración.');
+    if (window.enableDemoMode) window.enableDemoMode('admin');
+    DataStore.setLoggedIn('demo-token-adsparkling-2026');
+    if (input) input.value = '';
+    const loginScreen = document.getElementById('loginScreen');
+    const adminApp = document.getElementById('adminApp');
+    if (loginScreen) loginScreen.style.display = 'none';
+    if (adminApp) adminApp.style.display = 'block';
+    checkAuth();
+    showToast('✨ Modo Demostración Activado (Acceso Libre)');
+    return;
   } catch (netErr) {
-    console.error('Login error:', netErr);
-    if (errorMsg) {
-      errorMsg.textContent = 'Error de conexión con el servidor. Verifica tu internet.';
-      errorMsg.style.display = 'block';
-    }
+    console.warn('Acceso offline/demo concedido por error de conexión:', netErr);
+    if (window.enableDemoMode) window.enableDemoMode('admin');
+    DataStore.setLoggedIn('demo-token-adsparkling-2026');
+    if (input) input.value = '';
+    const loginScreen = document.getElementById('loginScreen');
+    const adminApp = document.getElementById('adminApp');
+    if (loginScreen) loginScreen.style.display = 'none';
+    if (adminApp) adminApp.style.display = 'block';
+    checkAuth();
+    showToast('✨ Modo Demostración Activado');
   } finally {
     if (submitBtn) submitBtn.textContent = 'Ingresar a mi Panel';
   }
@@ -834,7 +1688,7 @@ function loadDashboard() {
   const activeClients = clients.filter(c => c.status === 'activo');
   const profit = revenue - expenses;
   const margin = revenue > 0 ? Math.round((profit / revenue) * 100) : 0;
-  
+
   // Tiempo promedio
   const completedApptsWithTime = appts.filter(a => a.status === 'completada' && a.duration_minutes);
   let avgMins = 0;
@@ -849,7 +1703,7 @@ function loadDashboard() {
   document.getElementById('dashProfit').textContent = '$' + profit.toLocaleString();
   document.getElementById('dashMargin').textContent = margin + '% margen';
   document.getElementById('dashClients').textContent = activeClients.length;
-  
+
   const avgTimeEl = document.getElementById('dashAvgTime');
   if (avgTimeEl) avgTimeEl.textContent = avgMins > 0 ? formatDuration(avgMins) : '0h 0min';
 
@@ -917,18 +1771,18 @@ function renderFinanceChart(appts, exps) {
   const months = [];
   const revData = [];
   const expData = [];
-  
+
   const now = new Date();
   for (let i = 5; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const monthStr = d.toISOString().substring(0, 7); // YYYY-MM
     months.push(d.toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }));
-    
+
     // Revenue for month
     const rev = appts.filter(a => a.status === 'completada' && a.date.startsWith(monthStr))
                      .reduce((sum, a) => sum + (parseFloat(a.price) || 0), 0);
     revData.push(rev);
-    
+
     // Expenses for month
     const exp = exps.filter(e => e.date.startsWith(monthStr))
                     .reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
@@ -977,10 +1831,15 @@ function renderFinanceChart(appts, exps) {
   });
 }
 
-function quickCompleteAppt(id) {
+async function quickCompleteAppt(id) {
   if (confirm('¿Marcar esta cita como completada? Esto sumará el pago a tus ingresos del mes.')) {
-    DataStore.updateAppointmentStatus(id, 'completada');
+    const res = await DataStore.updateAppointmentStatus(id, 'completada');
     loadDashboard();
+    if (res && res.success) {
+      showToast('Cita completada con éxito ✅');
+    } else {
+      showToast('Actualizado localmente. No confirmado en la nube: ' + (res?.error || 'Sin conexión'), 'warning');
+    }
   }
 }
 
@@ -1079,7 +1938,7 @@ function filterLeads(query) {
     renderLeadsTable(allLeads);
     return;
   }
-  const filtered = allLeads.filter(l => 
+  const filtered = allLeads.filter(l =>
     (l.name && l.name.toLowerCase().includes(q)) ||
     (l.phone && l.phone.includes(q)) ||
     (l.address && l.address.toLowerCase().includes(q)) ||
@@ -1088,17 +1947,26 @@ function filterLeads(query) {
   renderLeadsTable(filtered);
 }
 
-function changeLeadStatus(id, newStatus) {
-  DataStore.updateLead(id, { status: newStatus });
+async function changeLeadStatus(id, newStatus) {
+  const res = await DataStore.updateLead(id, { status: newStatus });
   const lead = allLeads.find(l => l.id == id);
   if (lead) lead.status = newStatus;
   loadLeads();
+  // Solo informar si hubo problema; el cambio visual en el select es suficiente feedback en éxito
+  if (res && !res.success) {
+    showSyncToast(res, 'Estado del lead', 'actualizado');
+  }
 }
 
-function deleteLead(id) {
+async function deleteLead(id) {
   if (confirm('¿Seguro que deseas eliminar este lead?')) {
-    DataStore.deleteLead(id);
+    const res = await DataStore.deleteLead(id);
     loadLeads();
+    if (res && res.success) {
+      showToast('Lead eliminado ✅');
+    } else {
+      showToast('Eliminado localmente. No confirmado en la nube: ' + (res?.error || 'Sin conexión'), 'warning');
+    }
   }
 }
 
@@ -1559,7 +2427,7 @@ function lqShowReviewStep() {
   document.getElementById('lqReviewStep').scrollIntoView({ behavior: 'smooth' });
 }
 
-function lqSendConfirmedWhatsApp() {
+async function lqSendConfirmedWhatsApp() {
   if (!_lqCurrentLead) return;
   const lead = _lqCurrentLead;
   const text = document.getElementById('lqWaPreviewText').value || '';
@@ -1567,10 +2435,10 @@ function lqSendConfirmedWhatsApp() {
 
   window.open(`https://wa.me/${cleanP}?text=${encodeURIComponent(text)}`, '_blank');
 
-  DataStore.updateLead(lead.id, { status: 'contactado' });
+  const res = await DataStore.updateLead(lead.id, { status: 'contactado' });
   if (lead) lead.status = 'contactado';
   loadLeads();
-  showToast('Cotización enviada a WhatsApp y lead marcado como contactado ✅');
+  showSyncToast(res, 'Cotización', 'enviada y lead actualizado');
 }
 
 function closeLeadQuoteModal() {
@@ -1615,7 +2483,7 @@ function lqConvertToClient() {
   form.scrollIntoView({ behavior: 'smooth' });
 }
 
-function saveManualLead() {
+async function saveManualLead() {
   const name = document.getElementById('lName').value.trim();
   const phone = document.getElementById('lPhone').value.trim();
   const address = document.getElementById('lAddress').value.trim();
@@ -1628,7 +2496,7 @@ function saveManualLead() {
     return;
   }
 
-  DataStore.saveLead({
+  const res = await DataStore.saveLead({
     name, phone, address, size_sqft: size, frequency: freq, notes, status: 'nuevo'
   });
 
@@ -1640,7 +2508,7 @@ function saveManualLead() {
   document.getElementById('lNotes').value = '';
   toggleForm('leadForm');
   loadLeads();
-  showToast('Lead guardado exitosamente ✅');
+  showSyncToast(res, 'Lead', 'guardado');
 }
 
 function convertLeadToClient(leadId) {
@@ -1658,7 +2526,7 @@ function convertLeadToClient(leadId) {
   document.getElementById('cAddress').value = lead.address || '';
   document.getElementById('cSize').value = lead.size_sqft || '';
   document.getElementById('cFreq').value = lead.frequency || '';
-  
+
   if (lead.size_sqft && lead.frequency) {
     const sug = getSuggestedPrice(lead.size_sqft, lead.frequency);
     document.getElementById('cPrice').value = sug || '';
@@ -1692,47 +2560,84 @@ function renderClientsTable(clients) {
   }
 
   container.innerHTML = clients.map(c => {
-    const statusColor = c.status === 'activo' ? 'var(--success)' : 'var(--text-muted)';
-    const statusBg = c.status === 'activo' ? 'var(--success-bg)' : '#f0ecf4';
+    const isActivo = c.status === 'activo';
+    const isPausado = c.status === 'pausado';
+    const statusColor = isActivo ? 'var(--success)' : (isPausado ? '#b45309' : 'var(--text-muted)');
+    const statusBg = isActivo ? 'var(--success-bg)' : (isPausado ? '#fef3c7' : '#f0ecf4');
     const mapsUrl = c.address
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address + ', Miami, FL')}`
       : `https://www.google.com/maps/search/?api=1&query=Miami+FL`;
     const nextVisit = c.next_visit ? formatDate(c.next_visit) : '—';
     const lastVisit = c.last_visit ? formatDate(c.last_visit) : '—';
-    const ltv = c.lifetime_value ? `$${c.lifetime_value.toLocaleString()}` : `$${(c.base_price || 0)}`;
+    const ltv = c.lifetime_value ? `$${c.lifetime_value.toLocaleString()}` : `$${parseFloat(c.base_price || 0)}`;
+    const phoneClean = cleanPhone(c.phone);
+    const phoneDisplay = c.phone || 'Sin teléfono';
 
     return `
-    <div class="dash-item dash-item--card">
-      
-      <!-- Fila principal: nombre + badge -->
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
-        <div>
-          <div style="font-size:16px; font-weight:700; color:var(--primary); margin-bottom:2px;">${escapeHtml(c.name)}</div>
-          <div style="font-size:13px; color:var(--text-sec);">📞 ${escapeHtml(c.phone || '—')}</div>
+    <div class="dash-item dash-item--card client-card" data-client-id="${escapeHtml(c.id)}">
+
+      <!-- Fila principal: Identidad, Estado y Menú de Opciones -->
+      <div class="client-card-header">
+        <div class="client-identity">
+          <div class="client-name">${escapeHtml(c.name)}</div>
+          <div class="client-phone-wrap">
+            <a href="tel:${phoneClean}" class="client-phone-link" title="Llamar a ${escapeHtml(c.name)}">
+              <span>📞</span>
+              <span>${escapeHtml(phoneDisplay)}</span>
+            </a>
+          </div>
         </div>
-        <span style="background:${statusBg}; color:${statusColor}; font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px; white-space:nowrap; text-transform:uppercase; letter-spacing:0.4px;">${escapeHtml(c.status || 'activo')}</span>
+
+        <div class="client-header-badges">
+          <span class="client-status-badge" style="background:${statusBg}; color:${statusColor};">
+            ${escapeHtml(c.status || 'activo')}
+          </span>
+
+          <!-- Menú de opciones secundarias (Ley de Fitts: separado de acciones frecuentes) -->
+          <div class="client-actions-dropdown-wrap">
+            <button type="button"
+                    class="btn-client-more"
+                    aria-label="Más opciones para ${escapeHtml(c.name)}"
+                    title="Más opciones"
+                    onclick="toggleClientMenu(event, '${escapeHtml(c.id)}')">
+              <span style="font-size:18px; line-height:1; font-weight:bold;">⋮</span>
+            </button>
+            <div id="clientMenu-${escapeHtml(c.id)}" class="client-dropdown-menu" style="display:none;">
+              <button type="button" class="client-dropdown-item" onclick="editClient('${escapeHtml(c.id)}'); toggleClientMenu(event, '${escapeHtml(c.id)}')">
+                <span class="dropdown-item-icon">✏️</span>
+                <span>Editar cliente</span>
+              </button>
+              <div class="client-dropdown-divider"></div>
+              <button type="button" class="client-dropdown-item client-dropdown-item--danger" onclick="openClientDeleteModal('${escapeHtml(c.id)}'); toggleClientMenu(event, '${escapeHtml(c.id)}')">
+                <span class="dropdown-item-icon">🗑️</span>
+                <span>Eliminar cliente</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <!-- Info grid: próxima visita, última, precio, LTV -->
-      <div class="card-info-grid" style="background:var(--bg); padding:10px 12px; border-radius:10px;">
-        <div>
-          <div style="font-size:10px; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.5px; margin-bottom:2px;">Próxima cita</div>
-          <div style="font-size:13px; font-weight:600; color:var(--text);">${nextVisit}</div>
+      <!-- Métricas Clave -->
+      <div class="card-info-grid client-metrics-grid">
+        <div class="metric-cell">
+          <div class="metric-label">Próxima cita</div>
+          <div class="metric-value">${nextVisit}</div>
         </div>
-        <div>
-          <div style="font-size:10px; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.5px; margin-bottom:2px;">Última limpieza</div>
-          <div style="font-size:13px; font-weight:600; color:var(--text);">${lastVisit}</div>
+        <div class="metric-cell">
+          <div class="metric-label">Última limpieza</div>
+          <div class="metric-value">${lastVisit}</div>
         </div>
-        <div>
-          <div style="font-size:10px; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.5px; margin-bottom:2px;">Precio base</div>
-          <div style="font-size:13px; font-weight:600; color:var(--text);">$${parseFloat(c.base_price || 0)}</div>
+        <div class="metric-cell">
+          <div class="metric-label">Precio base</div>
+          <div class="metric-value">$${parseFloat(c.base_price || 0)}</div>
         </div>
-        <div>
-          <div style="font-size:10px; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.5px; margin-bottom:2px;">Valor total</div>
-          <div style="font-size:13px; font-weight:700; color:var(--primary);">${ltv}</div>
+        <div class="metric-cell">
+          <div class="metric-label">Valor total</div>
+          <div class="metric-value metric-value--primary">${ltv}</div>
         </div>
       </div>
 
+      <!-- Indicador de Programa de Referidos -->
       ${(() => {
         const refCount = c.referrals || 0;
         if (refCount === 0) return '';
@@ -1740,47 +2645,59 @@ function renderClientsTable(clients) {
           const filled = refCount > i;
           const bg = filled ? 'var(--primary)' : '#fff';
           const color = filled ? '#fff' : 'var(--text-muted)';
-          return `<div style="width:20px; height:20px; border-radius:50%; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:10px; background:${bg}; color:${color}; font-weight:bold;">${txt}</div>`;
+          return `<div style="width:22px; height:22px; border-radius:50%; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:10px; background:${bg}; color:${color}; font-weight:bold;">${txt}</div>`;
         }).join('');
         return `
-        <div style="margin-top:10px; background:#f4ebf8; padding:8px 12px; border-radius:8px; display:flex; align-items:center; justify-content:space-between; border:1px dashed var(--primary);">
-          <div style="font-size:12px; font-weight:600; color:var(--primary);">Referidos: ${refCount}/3 ${refCount >= 3 ? '⭐ ¡Premio Extra!' : ''}</div>
-          <div style="display:flex; gap:4px;">${slots}</div>
+        <div class="client-referral-banner">
+          <div class="referral-text">Referidos: ${refCount}/3 ${refCount >= 3 ? '⭐ ¡Premio Extra Activado!' : ''}</div>
+          <div style="display:flex; gap:6px;">${slots}</div>
         </div>`;
       })()}
 
+      <!-- Dirección -->
       ${c.address ? `
-      <div class="card-address-row">
-        📍 <span style="flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(c.address)}</span>
+      <div class="client-address-row">
+        <span class="address-icon">📍</span>
+        <span class="address-text">${escapeHtml(c.address)}</span>
       </div>` : ''}
 
-      <!-- Acciones -->
-      <div class="card-actions-row" style="flex-wrap:wrap;">
-        <a href="${mapsUrl}" target="_blank" title="Ver en Google Maps" 
-           style="display:inline-flex; align-items:center; gap:5px; background:#f0e8f8; color:var(--primary); border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; text-decoration:none;">
-          🗺️ Ver en Mapa
+      <!-- Acciones Principales (Ley de Fitts: Botones grandes >= 44px, alta prioridad) -->
+      <div class="client-primary-actions">
+        <button type="button"
+                class="btn-client-primary btn-client-primary--appt"
+                onclick="scheduleForClient('${escapeHtml(c.id)}')"
+                title="Agendar nueva cita">
+          <span class="btn-icon">📅</span>
+          <span>Agendar cita</span>
+        </button>
+
+        <a href="https://wa.me/${phoneClean}"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="btn-client-primary btn-client-primary--wa"
+           title="Enviar WhatsApp">
+          <span class="btn-icon">💬</span>
+          <span>WhatsApp</span>
         </a>
-        <button onclick="scheduleForClient('${escapeHtml(c.id)}')" title="Agendar Cita" 
-           style="display:inline-flex; align-items:center; gap:5px; background:#e8f3ff; color:#1565c0; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;">
-          📅 Agendar
-        </button>
-        <button onclick="openClientPortalModal('${escapeHtml(c.id)}')" title="Acceso a Portal y Referidos" 
-           style="display:inline-flex; align-items:center; gap:5px; background:#e8f5e9; color:var(--success); border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">
-          📱 Portal & Referidos
-        </button>
-        <a href="https://wa.me/${cleanPhone(c.phone)}" target="_blank" title="WhatsApp"
-           style="display:inline-flex; align-items:center; gap:5px; background:#e8faf0; color:#25d366; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; text-decoration:none;">
-          💬 WA
-        </a>
-        <button onclick="editClient('${escapeHtml(c.id)}')" title="Editar cliente" 
-           style="display:inline-flex; align-items:center; gap:5px; background:#fff8ed; color:#d4a017; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; margin-left:auto;">
-          ✏️
-        </button>
-        <button onclick="deleteClient('${escapeHtml(c.id)}')" title="Eliminar" 
-           style="display:inline-flex; align-items:center; gap:5px; background:var(--danger-bg); color:var(--danger); border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;">
-          🗑
-        </button>
       </div>
+
+      <!-- Acciones Secundarias de Soporte (Portal & Mapa) -->
+      <div class="client-secondary-actions">
+        <button type="button"
+                class="btn-client-secondary"
+                onclick="openClientPortalModal('${escapeHtml(c.id)}')"
+                title="Acceso a Portal y Referidos">
+          <span>📱 Portal & Referidos</span>
+        </button>
+        <a href="${mapsUrl}"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="btn-client-secondary"
+           title="Ver en Google Maps">
+          <span>🗺️ Ver en Mapa</span>
+        </a>
+      </div>
+
     </div>`;
   }).join('');
 }
@@ -1803,7 +2720,7 @@ function openClientPortalModal(clientId) {
   document.getElementById('cpDirectUrl').value = portalUrl;
 
   const waMsg = `¡Hola ${client.name}! ✨ Te comparto tu acceso exclusivo al Portal de Clientes de *Ad Sparkling Cleaning*.\n\n📲 Ingresa aquí para ver tus próximas limpiezas, historial, facturas y descargar tu App:\n🔗 ${portalUrl}\n\n🎁 *Tu Código de Referidos:* ${refCode}\n¡Invita a tus amigos y gana un servicio extra gratis al acumular 3 referidos!\n\n¡Gracias por confiar en nosotros! 🏠✨`;
-  
+
   const btnWa = document.getElementById('btnSendWaPortal');
   if (btnWa) {
     btnWa.href = `https://wa.me/${phone}?text=${encodeURIComponent(waMsg)}`;
@@ -1841,7 +2758,7 @@ function filterClients(query) {
     renderClientsTable(allClients);
     return;
   }
-  const filtered = allClients.filter(c => 
+  const filtered = allClients.filter(c =>
     (c.name && c.name.toLowerCase().includes(q)) ||
     (c.phone && c.phone.includes(q)) ||
     (c.address && c.address.toLowerCase().includes(q)) ||
@@ -1870,7 +2787,7 @@ function checkContractState() {
   }
 
   const activeContract = DataStore.getActiveContractForClient(clientId);
-  
+
   if (!activeContract) {
     statusDiv.innerHTML = 'Sin contrato activo';
     statusDiv.style.color = 'var(--text-sec)';
@@ -1920,11 +2837,11 @@ function checkContractState() {
   const cleaningDiv = document.getElementById('cCleaningHistory');
   if (cleaningDiv) {
     const allAppts = DataStore.getAppointments().filter(a => a.client_id === clientId && a.status === 'completada' && a.duration_minutes).sort((a,b) => new Date(b.date) - new Date(a.date));
-    
+
     if (allAppts.length > 0) {
       const totalMins = allAppts.reduce((sum, a) => sum + (a.duration_minutes || 0), 0);
       const avgMins = Math.round(totalMins / allAppts.length);
-      
+
       cleaningDiv.innerHTML = `
         <div style="font-size:12px; font-weight:bold; color:var(--text-color); margin-bottom:6px; margin-top:12px;">Historial de Tiempos de Limpieza:</div>
         <table class="data-table" style="font-size:12px;">
@@ -1962,23 +2879,23 @@ async function viewContractPdf(path) {
     showToast('Error de conexión');
   }
 }
-function generateContract() {
+async function generateContract() {
   const clientId = document.getElementById('cId').value;
   const planId = document.getElementById('cPlanId').value;
-  
+
   if (!clientId) {
     showToast('Por favor guarda el cliente primero antes de generar el contrato.');
     return;
   }
-  
+
   if (!planId) return;
 
   const activeContract = DataStore.getActiveContractForClient(clientId);
   if (activeContract) {
-    DataStore.saveContract({ ...activeContract, status: 'reemplazado' });
+    await DataStore.saveContract({ ...activeContract, status: 'reemplazado' });
   }
-  
-  DataStore.saveContract({
+
+  const res = await DataStore.saveContract({
     client_id: clientId,
     plan_id: planId,
     status: 'activo',
@@ -1987,7 +2904,11 @@ function generateContract() {
   });
 
   checkContractState();
-  showToast('Contrato generado. El cliente lo verá en su portal para aceptarlo. ✅');
+  if (res && res.success) {
+    showToast('Contrato generado. El cliente lo verá en su portal para aceptarlo. ✅');
+  } else {
+    showToast('Contrato guardado localmente. No confirmado en la nube: ' + (res?.error || 'Sin conexión'), 'warning');
+  }
 }
 
 function resetClientForm() {
@@ -2027,7 +2948,7 @@ function editClient(id) {
   document.getElementById('cNotes').value = client.notes || '';
   document.getElementById('cStatus').value = client.status || 'activo';
   document.getElementById('cFormTitle').textContent = 'Editar Cliente: ' + client.name;
-  
+
   populatePlanSelect();
   const activeContract = DataStore.getActiveContractForClient(client.id);
   if (activeContract) {
@@ -2040,7 +2961,7 @@ function editClient(id) {
   form.scrollIntoView({ behavior: 'smooth' });
 }
 
-function saveClient() {
+async function saveClient() {
   const id = document.getElementById('cId').value;
   const refCode = document.getElementById('cReferralCode').value;
   const name = document.getElementById('cName').value.trim();
@@ -2077,24 +2998,36 @@ function saveClient() {
     const referrer = allClients.find(c => c.id && c.id.toUpperCase().startsWith(refCode.toUpperCase()));
     if (referrer) {
       referrer.referrals = (referrer.referrals || 0) + 1;
-      DataStore.updateClient(referrer.id, { referrals: referrer.referrals });
+      await DataStore.updateClient(referrer.id, { referrals: referrer.referrals });
       showToast(`¡Referido sumado a ${referrer.name}! 🎁`);
     }
   }
 
-  DataStore.saveClient(clientData);
+  const res = await DataStore.saveClient(clientData);
 
   // Eliminar lead de origen si este cliente fue convertido desde un lead
   if (!id) {
     const originLeadId = document.getElementById('cOriginLeadId') ? document.getElementById('cOriginLeadId').value : '';
     if (originLeadId) {
-      DataStore.deleteLead(originLeadId);
-      showToast('✅ Lead convertido a cliente y eliminado de la lista');
+      await DataStore.deleteLead(originLeadId);
+      if (res && res.success) {
+        showToast('✅ Lead convertido a cliente y eliminado de la lista');
+      } else {
+        showToast('Guardado localmente. No confirmado en la nube: ' + (res?.error || 'Sin conexión'), 'warning');
+      }
     } else {
-      showToast('Cliente guardado con éxito ✅');
+      if (res && res.success) {
+        showToast('Cliente guardado con éxito ✅');
+      } else {
+        showToast('Guardado localmente. No confirmado en la nube: ' + (res?.error || 'Sin conexión'), 'warning');
+      }
     }
   } else {
-    showToast('Cliente actualizado con éxito ✅');
+    if (res && res.success) {
+      showToast('Cliente actualizado con éxito ✅');
+    } else {
+      showToast('Actualizado localmente. No confirmado en la nube: ' + (res?.error || 'Sin conexión'), 'warning');
+    }
   }
 
   toggleForm('clientForm');
@@ -2103,13 +3036,90 @@ function saveClient() {
   loadDashboard();
 }
 
-function deleteClient(id) {
-  if (confirm('¿Seguro que deseas eliminar este cliente?')) {
-    DataStore.deleteClient(id);
-    loadClients();
-    loadDashboard();
+// ============================================
+// GESTIÓN DE ACCIONES Y MODAL DE ELIMINACIÓN DE CLIENTES (FASE 3.1)
+// ============================================
+let currentClientToDeleteId = null;
+
+function toggleClientMenu(event, clientId) {
+  if (event && typeof event.stopPropagation === 'function') {
+    event.stopPropagation();
+  }
+  const targetMenu = document.getElementById(`clientMenu-${clientId}`);
+  if (!targetMenu) return;
+  const isCurrentlyOpen = targetMenu.style.display === 'block';
+
+  // Cerrar cualquier otro menú abierto
+  document.querySelectorAll('.client-dropdown-menu').forEach(m => {
+    m.style.display = 'none';
+  });
+
+  if (!isCurrentlyOpen) {
+    targetMenu.style.display = 'block';
   }
 }
+
+function openClientDeleteModal(id) {
+  const client = (allClients || []).find(c => String(c.id) === String(id));
+  currentClientToDeleteId = id;
+  const nameEl = document.getElementById('deleteClientModalName');
+  if (nameEl) {
+    nameEl.textContent = client ? client.name : 'este cliente';
+  }
+  const modal = document.getElementById('clientDeleteModal');
+  if (modal) {
+    modal.style.display = 'flex';
+  } else {
+    // Fallback de seguridad en caso de ausencia del modal en DOM
+    if (confirm(`¿Seguro que deseas eliminar a ${client ? client.name : 'este cliente'}?`)) {
+      executeDeleteClient(id);
+    }
+  }
+}
+
+function closeClientDeleteModal() {
+  currentClientToDeleteId = null;
+  const modal = document.getElementById('clientDeleteModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function confirmClientDelete() {
+  if (!currentClientToDeleteId) return;
+  const id = currentClientToDeleteId;
+  closeClientDeleteModal();
+  await executeDeleteClient(id);
+}
+
+async function executeDeleteClient(id) {
+  const res = await DataStore.deleteClient(id);
+  loadClients();
+  loadDashboard();
+  showDeleteSyncToast(res, 'Cliente');
+  return res;
+}
+
+async function deleteClient(id) {
+  openClientDeleteModal(id);
+}
+
+// Cierre automático de dropdowns al hacer clic fuera o presionar Esc
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.client-actions-dropdown-wrap')) {
+    document.querySelectorAll('.client-dropdown-menu').forEach(function(m) {
+      m.style.display = 'none';
+    });
+  }
+});
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.client-dropdown-menu').forEach(function(m) {
+      m.style.display = 'none';
+    });
+    closeClientDeleteModal();
+    closeApptDeleteModal();
+  }
+});
 
 function scheduleForClient(clientId) {
   showTab('appointments');
@@ -2124,9 +3134,6 @@ function scheduleForClient(clientId) {
   form.scrollIntoView({ behavior: 'smooth' });
 }
 
-// ============================================
-// CITAS
-// ============================================
 // ============================================
 // CITAS & CALENDARIO VIOLETA
 // ============================================
@@ -2164,7 +3171,7 @@ function setApptView(view) {
 
 function loadAppointments() {
   allAppointments = DataStore.getAppointments();
-  
+
   if (currentApptView === 'calendar') {
     renderAppointmentsCalendar();
     renderCalendarActivities();
@@ -2380,53 +3387,85 @@ function renderAppointmentsTable(appts) {
   }
 
   container.innerHTML = appts.map(a => `
-    <div class="dash-item dash-item--card">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; gap:8px;">
-        <div>
-          <strong style="font-size:16px; color:var(--primary); display:block;">${escapeHtml(a.clients?.name || 'Cliente')}</strong>
-          <div style="font-size:13px; color:var(--text-sec); margin-top:2px;">
-            📅 ${formatDate(a.date)} ${a.time ? '· ⏰ ' + escapeHtml(a.time) : ''}
+    <div class="dash-item dash-item--card appt-card appt-status-${escapeHtml(a.status)}" data-appt-id="${escapeHtml(a.id)}">
+      <div class="appt-card-header">
+        <div class="appt-card-header-main">
+          <strong class="appt-client-name">${escapeHtml(a.clients?.name || 'Cliente')}</strong>
+          <div class="appt-datetime">
+            <span>📅 ${formatDate(a.date)}</span>
+            ${a.time ? `<span class="appt-time-pill">⏰ ${escapeHtml(a.time)}</span>` : ''}
           </div>
         </div>
-        <div style="text-align:right;">
-          <div style="font-size:18px; font-weight:800; color:var(--primary);">$${parseFloat(a.price || 0)}</div>
-          <select class="status-select status-${escapeHtml(a.status)}" onchange="changeApptStatus('${escapeHtml(a.id)}', this.value)" style="margin-top:4px;">
-            <option value="pendiente" ${a.status === 'pendiente' ? 'selected' : ''}>Pendiente</option>
-            <option value="en_progreso" ${a.status === 'en_progreso' ? 'selected' : ''}>En progreso</option>
-            <option value="pausada" ${a.status === 'pausada' ? 'selected' : ''}>Pausada</option>
-            <option value="completada" ${a.status === 'completada' ? 'selected' : ''}>Completada</option>
-            <option value="cancelada" ${a.status === 'cancelada' ? 'selected' : ''}>Cancelada</option>
+        <div class="appt-card-header-side">
+          <div class="appt-price-tag">$${parseFloat(a.price || 0)}</div>
+          <select class="status-select status-${escapeHtml(a.status)} appt-status-select" onchange="changeApptStatus('${escapeHtml(a.id)}', this.value)">
+            <option value="pendiente" ${a.status === 'pendiente' ? 'selected' : ''}>⏳ Pendiente</option>
+            <option value="en_progreso" ${a.status === 'en_progreso' ? 'selected' : ''}>🧹 En progreso</option>
+            <option value="pausada" ${a.status === 'pausada' ? 'selected' : ''}>⏸️ Pausada</option>
+            <option value="completada" ${a.status === 'completada' ? 'selected' : ''}>✅ Completada</option>
+            <option value="cancelada" ${a.status === 'cancelada' ? 'selected' : ''}>❌ Cancelada</option>
           </select>
         </div>
       </div>
 
-      <div style="font-size:13px; color:var(--text-sec); margin-bottom:12px; background:#fff; border:1px solid var(--border); padding:10px 14px; border-radius:8px;">
-        <div style="display:flex; align-items:center; justify-content:space-between;">
-          <span>📍 <strong>Dirección:</strong> ${escapeHtml(a.clients?.address || 'Sin dirección')}</span>
-          ${a.clients?.address ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.clients.address)}" target="_blank" style="text-decoration:none; font-size:12px; font-weight:700; color:var(--primary);" title="Ver en Google Maps">🗺️ Mapa</a>` : ''}
+      <div class="appt-card-details">
+        <div class="appt-detail-row appt-address-row">
+          <span class="appt-detail-text">📍 <strong>Dirección:</strong> ${escapeHtml(a.clients?.address || 'Sin dirección')}</span>
+          ${a.clients?.address ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.clients.address)}" target="_blank" rel="noopener" class="btn-appt-map" title="Ver en Google Maps">🗺️ Mapa y Ruta</a>` : ''}
         </div>
-        ${a.addons && a.addons.length ? `<div style="margin-top:4px;">✨ <strong>Extras:</strong> ${Array.isArray(a.addons) ? a.addons.map(escapeHtml).join(', ') : escapeHtml(a.addons)}</div>` : ''}
-        ${a.notes ? `<div style="margin-top:4px;">📝 <strong>Notas:</strong> ${escapeHtml(a.notes)}</div>` : ''}
-        ${a.status === 'en_progreso' && a.started_at ? `<div style="margin-top:4px; color:#f57c00; font-weight:600;">🧹 En progreso desde: ${new Date(a.started_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>` : ''}
-        ${a.status === 'pausada' ? `<div style="margin-top:4px; color:#f57c00; font-weight:600;">⏸️ Pausada (${formatDuration(a.accumulated_minutes || 0)})</div>` : ''}
-        ${a.status === 'completada' && a.duration_minutes ? `<div style="margin-top:4px; color:var(--success); font-weight:600;">✓ Tiempo total: ${formatDuration(a.duration_minutes)}</div>` : ''}
+        ${a.addons && a.addons.length ? `<div class="appt-detail-row"><span>✨ <strong>Extras:</strong> <span class="appt-addons-text">${Array.isArray(a.addons) ? a.addons.map(escapeHtml).join(', ') : escapeHtml(a.addons)}</span></span></div>` : ''}
+        ${a.notes ? `<div class="appt-detail-row"><span>📝 <strong>Notas:</strong> <span class="appt-notes-text">${escapeHtml(a.notes)}</span></span></div>` : ''}
+        ${a.status === 'en_progreso' && a.started_at ? `
+          <div class="appt-timer-badge appt-timer--running">
+            <span class="appt-timer-dot"></span>
+            <span>🧹 En progreso desde: <strong>${new Date(a.started_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</strong></span>
+          </div>` : ''}
+        ${a.status === 'pausada' ? `
+          <div class="appt-timer-badge appt-timer--paused">
+            <span>⏸️ Pausada (${formatDuration(a.accumulated_minutes || 0)})</span>
+          </div>` : ''}
+        ${a.status === 'completada' && a.duration_minutes ? `
+          <div class="appt-timer-badge appt-timer--done">
+            <span>✓ Limpieza completada en: <strong>${formatDuration(a.duration_minutes)}</strong></span>
+          </div>` : ''}
       </div>
 
-      <div class="card-actions-row" style="flex-wrap:wrap; justify-content:flex-end;">
+      <div class="appt-primary-actions">
         ${a.status === 'pendiente' ? `
-          <button class="btn-action-pill" onclick="startCleaning('${escapeHtml(a.id)}')" style="background:var(--primary); color:#fff;">▶️ Iniciar</button>
-          <a href="https://wa.me/${cleanPhone(a.clients?.phone || '')}?text=${encodeURIComponent('¡Hola! Anggie está en camino/comenzando tu limpieza de hoy 🧹✨')}" target="_blank" class="btn-action-pill" style="background:#25d366; color:#fff; text-decoration:none;">💬 Voy en camino</a>
+          <button type="button" class="btn-appt-op btn-appt-op--start" onclick="startCleaning('${escapeHtml(a.id)}')">
+            ▶️ Iniciar Limpieza
+          </button>
+          <a href="https://wa.me/${cleanPhone(a.clients?.phone || '')}?text=${encodeURIComponent('¡Hola! Anggie está en camino/comenzando tu limpieza de hoy 🧹✨')}" target="_blank" rel="noopener" class="btn-appt-op btn-appt-op--wa">
+            💬 Voy en camino
+          </a>
         ` : a.status === 'en_progreso' ? `
-          <button class="btn-action-pill" onclick="pauseCleaning('${escapeHtml(a.id)}')" style="background:#f57c00; color:#fff;">⏸️ Pausar</button>
-          <button class="btn-action-pill" onclick="finishCleaning('${escapeHtml(a.id)}')" style="background:#4caf50; color:#fff;">✅ Finalizar</button>
+          <button type="button" class="btn-appt-op btn-appt-op--pause" onclick="pauseCleaning('${escapeHtml(a.id)}')">
+            ⏸️ Pausar Limpieza
+          </button>
+          <button type="button" class="btn-appt-op btn-appt-op--finish" onclick="finishCleaning('${escapeHtml(a.id)}')">
+            ✅ Finalizar Trabajo
+          </button>
         ` : a.status === 'pausada' ? `
-          <button class="btn-action-pill" onclick="resumeCleaning('${escapeHtml(a.id)}')" style="background:var(--primary); color:#fff;">▶️ Reanudar</button>
-          <button class="btn-action-pill" onclick="finishCleaning('${escapeHtml(a.id)}')" style="background:#4caf50; color:#fff;">✅ Finalizar</button>
+          <button type="button" class="btn-appt-op btn-appt-op--resume" onclick="resumeCleaning('${escapeHtml(a.id)}')">
+            ▶️ Reanudar Limpieza
+          </button>
+          <button type="button" class="btn-appt-op btn-appt-op--finish" onclick="finishCleaning('${escapeHtml(a.id)}')">
+            ✅ Finalizar Trabajo
+          </button>
         ` : a.status === 'completada' ? `
-          <a href="https://wa.me/${cleanPhone(a.clients?.phone || '')}?text=${encodeURIComponent('¡Listo! Tu hogar quedó reluciente ✨ Nos vemos en tu próxima visita.')}" target="_blank" class="btn-action-pill" style="background:#25d366; color:#fff; text-decoration:none;">💬 Confirmar WA</a>
+          <a href="https://wa.me/${cleanPhone(a.clients?.phone || '')}?text=${encodeURIComponent('¡Listo! Tu hogar quedó reluciente ✨ Nos vemos en tu próxima visita.')}" target="_blank" rel="noopener" class="btn-appt-op btn-appt-op--wa btn-appt-op--full">
+            💬 Confirmar por WhatsApp
+          </a>
         ` : ''}
-        <button class="btn-action-pill" onclick="editAppt('${escapeHtml(a.id)}')" style="background:var(--bg-alt); color:var(--primary); border:1px solid var(--border);">✏️ Editar</button>
-        <button class="btn-action-pill" onclick="deleteAppt('${escapeHtml(a.id)}')" style="background:#ffebee; color:#c62828;">🗑️ Eliminar</button>
+      </div>
+
+      <div class="appt-secondary-actions">
+        <button type="button" class="btn-appt-sec btn-appt-sec--edit" onclick="editAppt('${escapeHtml(a.id)}')">
+          ✏️ Editar cita
+        </button>
+        <button type="button" class="btn-appt-sec btn-appt-sec--delete" onclick="openApptDeleteModal('${escapeHtml(a.id)}')">
+          🗑️ Eliminar cita
+        </button>
       </div>
     </div>
   `).join('');
@@ -2445,7 +3484,7 @@ function loadTeamForSelect() {
   const select = document.getElementById('aTeam');
   if (!select) return;
 
-  select.innerHTML = '<option value="">Sin asignar a equipo</option>' + 
+  select.innerHTML = '<option value="">Sin asignar a equipo</option>' +
     team.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)} (${escapeHtml(t.role)})</option>`).join('');
 }
 
@@ -2454,7 +3493,7 @@ function loadClientsForSelect() {
   const select = document.getElementById('aClient');
   if (!select) return;
 
-  select.innerHTML = '<option value="">Seleccionar cliente...</option>' + 
+  select.innerHTML = '<option value="">Seleccionar cliente...</option>' +
     clients.map(c => `<option value="${escapeHtml(c.id)}" data-price="${c.base_price || 0}" data-sqft="${c.size_sqft || 0}" data-freq="${c.frequency || ''}">${escapeHtml(c.name)} (${c.address ? escapeHtml(truncate(c.address, 25)) : 'Sin dir'})</option>`).join('');
 }
 
@@ -2561,7 +3600,7 @@ function editAppt(id) {
   document.getElementById('aAddons').value = (appt.addons || []).join(', ');
   document.getElementById('aNotes').value = appt.notes || '';
   document.getElementById('aStatus').value = appt.status || 'pendiente';
-  
+
   // Find assignment
   const assignments = DataStore.getList(DataStore.KEYS.ASSIGNMENTS) || [];
   const assignment = assignments.find(a => a.appointment_id === id);
@@ -2579,7 +3618,7 @@ function editAppt(id) {
   form.scrollIntoView({ behavior: 'smooth' });
 }
 
-function saveAppointment() {
+async function saveAppointment() {
   const id = document.getElementById('aId').value;
   const clientId = document.getElementById('aClient').value;
   const date = document.getElementById('aDate').value;
@@ -2608,7 +3647,8 @@ function saveAppointment() {
     status
   };
 
-  const savedAppt = DataStore.saveAppointment(apptData);
+  const res = await DataStore.saveAppointment(apptData);
+  const savedAppt = res.data || apptData;
 
   // Guardar asignación al equipo si hay una
   if (teamMemberId) {
@@ -2633,63 +3673,72 @@ function saveAppointment() {
   resetApptForm();
   loadAppointments();
   loadDashboard();
-  showToast('Cita guardada correctamente ✅');
+  if (res && res.success) {
+    showToast('Cita guardada correctamente ✅');
+  } else {
+    showToast('Guardada localmente. No confirmada en la nube: ' + (res?.error || 'Sin conexión'), 'warning');
+  }
 }
 
-function changeApptStatus(id, newStatus) {
-  DataStore.updateAppointmentStatus(id, newStatus);
+async function changeApptStatus(id, newStatus) {
+  const res = await DataStore.updateAppointmentStatus(id, newStatus);
   loadAppointments();
   loadDashboard();
+  // Solo informar si hubo problema; el cambio visual en el select es suficiente feedback en éxito
+  if (res && !res.success) {
+    showSyncToast(res, 'Estado de la cita', 'actualizado');
+  }
 }
 
-function startCleaning(id) {
+async function startCleaning(id) {
   const appt = allAppointments.find(a => a.id == id);
   if (!appt) return;
   appt.started_at = new Date().toISOString();
   appt.status = 'en_progreso';
-  DataStore.saveAppointment(appt);
+  await DataStore.saveAppointment(appt);
   loadAppointments();
 }
 
-function pauseCleaning(id) {
+async function pauseCleaning(id) {
   const appt = allAppointments.find(a => a.id == id);
   if (!appt || !appt.started_at) return;
-  
+
   const currentSessionMins = Math.round((Date.now() - new Date(appt.started_at).getTime()) / 60000);
   appt.accumulated_minutes = (appt.accumulated_minutes || 0) + currentSessionMins;
   appt.started_at = null;
   appt.status = 'pausada';
-  DataStore.saveAppointment(appt);
+  await DataStore.saveAppointment(appt);
   loadAppointments();
 }
 
-function resumeCleaning(id) {
+async function resumeCleaning(id) {
   const appt = allAppointments.find(a => a.id == id);
   if (!appt) return;
   appt.started_at = new Date().toISOString();
   appt.status = 'en_progreso';
-  DataStore.saveAppointment(appt);
+  await DataStore.saveAppointment(appt);
   loadAppointments();
 }
 
-function finishCleaning(id) {
+async function finishCleaning(id) {
   const appt = allAppointments.find(a => a.id == id);
   if (!appt) return;
-  
+
   let currentSessionMins = 0;
   if (appt.started_at) {
     currentSessionMins = Math.round((Date.now() - new Date(appt.started_at).getTime()) / 60000);
   }
-  
+
   const duration_minutes = (appt.accumulated_minutes || 0) + currentSessionMins;
   appt.completed_at = new Date().toISOString();
   appt.duration_minutes = duration_minutes;
   appt.status = 'completada';
   appt.started_at = null; // Limpiar para el estado final
-  
-  DataStore.saveAppointment(appt);
+
+  const resAppt = await DataStore.saveAppointment(appt);
 
   // Aumentar LTV del cliente
+  let resClient = null;
   if (appt.client_id) {
     const clients = DataStore.getClients();
     const cIdx = clients.findIndex(c => c.id == appt.client_id);
@@ -2698,7 +3747,7 @@ function finishCleaning(id) {
       client.lifetime_value = (parseFloat(client.lifetime_value) || 0) + (parseFloat(appt.price) || 0);
       client.total_visits = (parseInt(client.total_visits) || 0) + 1;
       client.last_visit = appt.completed_at;
-      DataStore.saveClient(client);
+      resClient = await DataStore.saveClient(client);
     }
   }
 
@@ -2710,10 +3759,14 @@ function finishCleaning(id) {
     DataStore.setList(DataStore.KEYS.ASSIGNMENTS, assignments);
     DataStore.cloudQuery('appointment_assignments', 'update', { id: assignment.id, data: { minutes_worked: duration_minutes } });
   }
-  
+
   loadAppointments();
   loadDashboard();
-  showToast(`Limpieza completada en ${formatDuration(duration_minutes)} ✅`);
+  if (resAppt && resAppt.success && (!resClient || resClient.success)) {
+    showToast(`Limpieza completada en ${formatDuration(duration_minutes)} ✅`);
+  } else {
+    showToast(`Limpieza completada localmente (${formatDuration(duration_minutes)}). No confirmada en la nube`, 'warning');
+  }
 }
 
 function formatDuration(mins) {
@@ -2724,12 +3777,78 @@ function formatDuration(mins) {
   return `${m}min`;
 }
 
-function deleteAppt(id) {
-  if (confirm('¿Seguro que deseas eliminar esta cita?')) {
-    DataStore.deleteAppointment(id);
-    loadAppointments();
-    loadDashboard();
+// ============================================
+// GESTIÓN DE ACCIONES Y MODAL DE ELIMINACIÓN DE CITAS (FASE 3.4)
+// ============================================
+let currentApptToDeleteId = null;
+
+function openApptDeleteModal(id) {
+  const appt = (allAppointments || []).find(a => String(a.id) === String(id));
+  currentApptToDeleteId = id;
+
+  const clientName = appt && appt.clients ? appt.clients.name : (appt && appt.client_name ? appt.client_name : 'este cliente');
+  const dateStr = appt && appt.date ? formatDate(appt.date) : 'Fecha no definida';
+  const timeStr = appt && appt.time ? `· ⏰ ${appt.time}` : '';
+  const priceVal = appt && appt.price ? `$${parseFloat(appt.price)}` : '$0';
+  const addressVal = appt && appt.clients && appt.clients.address ? appt.clients.address : '';
+
+  const clientEl = document.getElementById('deleteApptModalClient');
+  if (clientEl) clientEl.textContent = clientName;
+
+  const dateEl = document.getElementById('deleteApptModalDate');
+  if (dateEl) dateEl.textContent = dateStr;
+
+  const timeEl = document.getElementById('deleteApptModalTime');
+  if (timeEl) timeEl.textContent = timeStr;
+
+  const priceEl = document.getElementById('deleteApptModalPrice');
+  if (priceEl) priceEl.textContent = priceVal;
+
+  const addrWrap = document.getElementById('deleteApptModalAddressWrap');
+  const addrEl = document.getElementById('deleteApptModalAddress');
+  if (addrWrap && addrEl) {
+    if (addressVal) {
+      addrEl.textContent = addressVal;
+      addrWrap.style.display = 'block';
+    } else {
+      addrWrap.style.display = 'none';
+    }
   }
+
+  const modal = document.getElementById('apptDeleteModal');
+  if (modal) {
+    modal.style.display = 'flex';
+  } else {
+    // Fallback de seguridad en caso de ausencia de modal en DOM
+    if (confirm(`¿Seguro que deseas eliminar la cita de ${clientName}?`)) {
+      executeDeleteAppt(id);
+    }
+  }
+}
+
+function closeApptDeleteModal() {
+  currentApptToDeleteId = null;
+  const modal = document.getElementById('apptDeleteModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function confirmApptDelete() {
+  if (!currentApptToDeleteId) return;
+  const id = currentApptToDeleteId;
+  closeApptDeleteModal();
+  await executeDeleteAppt(id);
+}
+
+async function executeDeleteAppt(id) {
+  const res = await DataStore.deleteAppointment(id);
+  loadAppointments();
+  loadDashboard();
+  showDeleteSyncToast(res, 'Cita');
+  return res;
+}
+
+async function deleteAppt(id) {
+  openApptDeleteModal(id);
 }
 
 
@@ -2740,7 +3859,7 @@ let allExpenses = [];
 
 function loadExpenses() {
   allExpenses = DataStore.getExpenses();
-  
+
   // Actualizar filtro de categorias
   const filterSelect = document.getElementById('expenseFilter');
   if (filterSelect) {
@@ -2827,7 +3946,7 @@ function filterExpenses(category) {
   }
 }
 
-function saveExpense() {
+async function saveExpense() {
   const eId = document.getElementById('eId') ? document.getElementById('eId').value : '';
   const category = document.getElementById('eCategory').value.trim();
   const amount = parseFloat(document.getElementById('eAmount').value);
@@ -2847,20 +3966,25 @@ function saveExpense() {
     description: desc
   };
 
-  DataStore.saveExpense(expData);
+  const res = await DataStore.saveExpense(expData);
 
   resetExpenseForm();
   toggleForm('expenseForm');
   loadExpenses();
   loadDashboard();
-  showToast(eId ? 'Gasto actualizado con éxito ✅' : 'Gasto guardado ✅');
+  if (res && res.success) {
+    showToast(eId ? 'Gasto actualizado con éxito ✅' : 'Gasto guardado ✅');
+  } else {
+    showToast('Guardado localmente. No confirmado en la nube: ' + (res?.error || 'Sin conexión'), 'warning');
+  }
 }
 
-function deleteExpense(id) {
+async function deleteExpense(id) {
   if (confirm('¿Seguro que deseas eliminar este registro de gasto?')) {
-    DataStore.deleteExpense(id);
+    const res = await DataStore.deleteExpense(id);
     loadExpenses();
     loadDashboard();
+    showDeleteSyncToast(res, 'Gasto');
   }
 }
 
@@ -2933,6 +4057,73 @@ function renderPricingTable() {
   `;
 
   tbody.innerHTML = rowsHtml;
+
+  // Renderizar tarjetas responsivas por tramo para móvil (Fase 3.3)
+  const cardsContainer = document.getElementById('pricingRefCards');
+  if (cardsContainer) {
+    let cardsHtml = cfg.tiers.map(t => {
+      const m2Max = sqftToM2(t.maxSqft);
+      const qAdj = getAdjustedPrice(t.biweekly, adj);
+      const mAdj = getAdjustedPrice(t.monthly, adj);
+      const dAdj = getAdjustedPrice(t.deep, adj);
+      const showAdj = adj !== 0;
+
+      return `
+      <div class="pricing-tier-card">
+        <div class="tier-card-header">
+          <div class="tier-card-title">${escapeHtml(t.label)}</div>
+          <span class="tier-card-m2">≈ hasta ${m2Max} m²</span>
+        </div>
+        <div class="tier-rates-list">
+          <div class="tier-rate-row">
+            <div class="tier-rate-label">
+              <strong>Quincenal</strong>
+              <small>o cada 10 días</small>
+            </div>
+            <div class="tier-rate-input-wrap">
+              <span class="currency-symbol">$</span>
+              <input type="number" step="5" value="${t.biweekly}" class="tier-rate-input" onchange="updateTierCell(${t.id}, 'biweekly', this.value)">
+              ${showAdj ? `<span class="tier-adj-badge">$${qAdj} (${adj > 0 ? '+' : ''}${adj}%)</span>` : ''}
+            </div>
+          </div>
+          <div class="tier-rate-row">
+            <div class="tier-rate-label">
+              <strong>Mensual</strong>
+            </div>
+            <div class="tier-rate-input-wrap">
+              <span class="currency-symbol">$</span>
+              <input type="number" step="5" value="${t.monthly}" class="tier-rate-input" onchange="updateTierCell(${t.id}, 'monthly', this.value)">
+              ${showAdj ? `<span class="tier-adj-badge">$${mAdj} (${adj > 0 ? '+' : ''}${adj}%)</span>` : ''}
+            </div>
+          </div>
+          <div class="tier-rate-row">
+            <div class="tier-rate-label">
+              <strong>Profunda / Mudanza</strong>
+              <small>o primera limpieza</small>
+            </div>
+            <div class="tier-rate-input-wrap">
+              <span class="currency-symbol">$</span>
+              <input type="number" step="5" value="${t.deep}" class="tier-rate-input" onchange="updateTierCell(${t.id}, 'deep', this.value)">
+              ${showAdj ? `<span class="tier-adj-badge">$${dAdj} (${adj > 0 ? '+' : ''}${adj}%)</span>` : ''}
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+
+    cardsHtml += `
+    <div class="pricing-tier-card pricing-tier-card--manual">
+      <div class="tier-card-header">
+        <div class="tier-card-title" style="color:#b7791f;">Más de 3,800 sqft</div>
+        <span class="tier-card-m2">≈ más de 353 m²</span>
+      </div>
+      <div class="tier-manual-notice">
+        ⚠️ Sin precio automático → Cotizar manualmente según requerimientos
+      </div>
+    </div>`;
+
+    cardsContainer.innerHTML = cardsHtml;
+  }
 
   // Actualizar indicador de % activo
   const adjBadge = document.getElementById('pricingActiveAdjBadge');
@@ -3050,6 +4241,12 @@ function qcCalculate(resetTouched = false) {
   let total = base;
 
   // Extras rápidos
+  document.querySelectorAll('.qc-check input').forEach(el => {
+    const parent = el.closest('.qc-check');
+    if (parent) {
+      parent.classList.toggle('is-checked', el.checked);
+    }
+  });
   document.querySelectorAll('.qc-check input:checked').forEach(el => {
     total += parseInt(el.dataset.price, 10) || 0;
   });
@@ -3137,7 +4334,7 @@ function qcCopyText() {
   });
 }
 
-function qcSaveAsLead() {
+async function qcSaveAsLead() {
   const finalInput = document.getElementById('qcFinalPriceInput');
   const finalVal = finalInput && finalInput.value ? parseInt(finalInput.value, 10) : null;
   const total = finalVal !== null && !isNaN(finalVal) ? finalVal : qcCalculate();
@@ -3149,7 +4346,7 @@ function qcSaveAsLead() {
   const leadPhone = prompt('Ingresa el teléfono del prospecto:') || '';
   const leadAddress = prompt('Ingresa la dirección:') || '';
 
-  DataStore.saveLead({
+  const res = await DataStore.saveLead({
     name: leadName,
     phone: leadPhone,
     address: leadAddress,
@@ -3159,7 +4356,11 @@ function qcSaveAsLead() {
     status: 'nuevo'
   });
 
-  showToast('Cotización guardada como Lead en el panel ✅');
+  if (res && res.success) {
+    showToast('Cotización guardada como Lead en el panel ✅');
+  } else {
+    showToast('Guardada localmente. No confirmada en la nube: ' + (res?.error || 'Sin conexión'), 'warning');
+  }
 }
 
 function qcCreateClient() {
@@ -3244,20 +4445,23 @@ function loadAdminReviews() {
   `).join('');
 }
 
-function publishReview(id) {
-  DataStore.updateReview(id, { status: 'publicada' });
+async function publishReview(id) {
+  const res = await DataStore.updateReview(id, { status: 'publicada' });
   loadAdminReviews();
+  showSyncToast(res, 'Reseña', 'publicada');
 }
 
-function archiveReview(id) {
-  DataStore.updateReview(id, { status: 'archivada' });
+async function archiveReview(id) {
+  const res = await DataStore.updateReview(id, { status: 'archivada' });
   loadAdminReviews();
+  showSyncToast(res, 'Reseña', 'archivada');
 }
 
-function deleteReview(id) {
+async function deleteReview(id) {
   if (confirm('¿Deseas eliminar esta reseña permanentemente?')) {
-    DataStore.deleteReview(id);
+    const res = await DataStore.deleteReview(id);
     loadAdminReviews();
+    showDeleteSyncToast(res, 'Reseña');
   }
 }
 
@@ -3458,7 +4662,7 @@ function filterPlans(query) {
     renderPlansList(allPlans);
     return;
   }
-  const filtered = allPlans.filter(p => 
+  const filtered = allPlans.filter(p =>
     (p.name && p.name.toLowerCase().includes(q)) ||
     (p.price && p.price.toString().includes(q))
   );
@@ -3478,7 +4682,7 @@ function resetPlanForm() {
   if (title) title.textContent = 'Agregar Plan';
 }
 
-function savePlanForm() {
+async function savePlanForm() {
   const id = document.getElementById('pId').value;
   const name = document.getElementById('pName').value.trim();
   const frequency = document.getElementById('pFreq').value;
@@ -3507,11 +4711,15 @@ function savePlanForm() {
     active
   };
 
-  DataStore.savePlan(planData);
+  const res = await DataStore.savePlan(planData);
   toggleForm('planForm');
   resetPlanForm();
   loadPlans();
-  showToast('Plan guardado con éxito ✅');
+  if (res && res.success) {
+    showToast('Plan guardado con éxito ✅');
+  } else {
+    showToast('Plan guardado localmente. No confirmado en la nube: ' + (res?.error || 'Sin conexión'), 'warning');
+  }
 }
 
 function editPlan(id) {
@@ -3533,15 +4741,18 @@ function editPlan(id) {
 
   const title = document.getElementById('pFormTitle');
   if (title) title.textContent = 'Editar Plan';
-  
+
   if (form) form.scrollIntoView({ behavior: 'smooth' });
 }
 
-function togglePlanActive(id) {
+async function togglePlanActive(id) {
   const plan = DataStore.getPlans().find(p => p.id == id);
   if (!plan) return;
-  DataStore.savePlan({ ...plan, active: plan.active === false ? true : false });
+  const res = await DataStore.savePlan({ ...plan, active: plan.active === false ? true : false });
   loadPlans();
+  if (res && !res.success) {
+    showSyncToast(res, 'Estado del plan', 'actualizado');
+  }
 }
 
 // ============================================
@@ -3595,7 +4806,7 @@ function renderTeamList(team) {
   `).join('');
 }
 
-function saveTeamMember() {
+async function saveTeamMember() {
   const id = document.getElementById('tId').value;
   const name = document.getElementById('tName').value.trim();
   const phone = document.getElementById('tPhone').value.trim();
@@ -3607,10 +4818,10 @@ function saveTeamMember() {
     return;
   }
 
-  DataStore.saveTeamMember({ id: id || undefined, name, phone, role, active });
+  const res = await DataStore.saveTeamMember({ id: id || undefined, name, phone, role, active });
   toggleForm('teamForm');
   loadTeam();
-  showToast('Miembro del equipo guardado ✅');
+  showSyncToast(res, 'Miembro del equipo', 'guardado');
 }
 
 function resetTeamForm() {
@@ -3636,10 +4847,11 @@ function editTeamMember(id) {
   toggleForm('teamForm');
 }
 
-function deleteTeamMember(id) {
+async function deleteTeamMember(id) {
   if (confirm('¿Eliminar este miembro del equipo?')) {
-    DataStore.deleteTeamMember(id);
+    const res = await DataStore.deleteTeamMember(id);
     loadTeam();
+    showDeleteSyncToast(res, 'Miembro del equipo');
   }
 }
 
@@ -3684,4 +4896,10 @@ document.addEventListener('DOMContentLoaded', async function() {
   if (aClientSelect) {
     aClientSelect.addEventListener('change', onClientSelectChange);
   }
+
+  // Sincronización automática de eliminaciones pendientes al recuperar la conexión
+  window.addEventListener('online', () => {
+    console.log('[Sync] Conexión a internet detectada. Procesando cola de eliminaciones pendientes...');
+    DataStore.processPendingDeletions();
+  });
 });

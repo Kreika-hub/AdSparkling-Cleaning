@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Portal de Empleados — Ad Sparkling Cleaning</title>
+  <meta name="google" content="notranslate">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/demo.css">
+</head>
+<body class="cleaner-page">
+
+  <!-- HEADER DEL EMPLEADO -->
+  <header class="cleaner-header">
+    <div class="cleaner-header-top">
+      <div class="cleaner-avatar-box">
+        <div class="cleaner-avatar">EG</div>
+        <div>
+          <h1 class="cleaner-name">Elena Gómez</h1>
+          <span class="cleaner-role-badge">Especialista de Limpieza</span>
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <span style="font-size:12px; color:rgba(255,255,255,0.75);" id="cleanerTodayDate">Hoy</span>
+        <div style="font-size:11px; color:#20c997; font-weight:700;">● Turno Activo</div>
+      </div>
+    </div>
+
+    <!-- BARRA DE MÉTRICAS RÁPIDAS -->
+    <div class="cleaner-metrics-bar">
+      <div class="cleaner-metric-item">
+        <div class="cleaner-metric-val">2</div>
+        <div class="cleaner-metric-lbl">Citas Hoy</div>
+      </div>
+      <div class="cleaner-metric-item">
+        <div class="cleaner-metric-val">6.5h</div>
+        <div class="cleaner-metric-lbl">Est. Jornada</div>
+      </div>
+      <div class="cleaner-metric-item">
+        <div class="cleaner-metric-val">$140</div>
+        <div class="cleaner-metric-lbl">Ganancia Hoy</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="cleaner-body">
+
+    <!-- CITA EN CURSO (ACTIVA) -->
+    <section class="cleaner-card active-job">
+      <div class="cleaner-card-header">
+        <div>
+          <span class="cleaner-tag-status en-progreso">⚡ SERVICIO EN CURSO</span>
+          <h2 style="font-size:18px; margin:8px 0 2px 0; color:#31013f;">Carolina Pérez</h2>
+          <p style="font-size:13px; color:#6c757d; margin:0;">1000 Brickell Ave #3402, Miami</p>
+        </div>
+        <div style="text-align:right;">
+          <span style="font-size:15px; font-weight:800; color:#2b8a3e;">$170</span>
+          <div style="font-size:11px; color:#6c757d;">Quincenal</div>
+        </div>
+      </div>
+
+      <!-- TEMPORIZADOR DE SERVICIO -->
+      <div class="cleaner-job-timer">
+        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:#6c757d; font-weight:700; margin-bottom:4px;">Tiempo de Limpieza Transcurrido</div>
+        <div class="cleaner-timer-display" id="cleanerTimerDisplay">00:48:15</div>
+        <div class="cleaner-timer-actions">
+          <button class="btn-cleaner-op btn-cleaner-pause" id="btnPauseCleaner" onclick="toggleCleanerTimer()">
+            ⏸️ Pausar
+          </button>
+          <button class="btn-cleaner-op btn-cleaner-finish" onclick="finishCleanerJob()">
+            ✅ Finalizar Trabajo
+          </button>
+        </div>
+      </div>
+
+      <!-- CHECKLIST OPERATIVO -->
+      <div style="margin-top:14px;">
+        <div style="font-size:12px; font-weight:700; color:#495057; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px;">Checklist de Calidad:</div>
+        <ul class="cleaner-checklist">
+          <li class="cleaner-check-item">
+            <input type="checkbox" id="chk1" checked>
+            <label for="chk1">Sanitización profunda de baños y mamparas</label>
+          </li>
+          <li class="cleaner-check-item">
+            <input type="checkbox" id="chk2" checked>
+            <label for="chk2">Cocina, estufa exterior y microondas</label>
+          </li>
+          <li class="cleaner-check-item">
+            <input type="checkbox" id="chk3">
+            <label for="chk3">Aspirado y trapeado de dormitorios y sala</label>
+          </li>
+          <li class="cleaner-check-item">
+            <input type="checkbox" id="chk4">
+            <label for="chk4">Retirar bolsas de basura y aromatizar</label>
+          </li>
+        </ul>
+      </div>
+
+      <!-- NOTAS IMPORTANTES -->
+      <div style="background:#fff9db; border-radius:8px; padding:10px 12px; font-size:12px; color:#795548; margin-top:10px; border-left:3px solid #fcc419;">
+        <b>📌 Nota de Anggie:</b> Código de puerta #4492. Dos gatos persas dóciles. Usar aromatizante lavanda.
+      </div>
+
+      <!-- ACCIONES DE CONTACTO Y RUTA -->
+      <div class="cleaner-actions-grid">
+        <a href="https://www.google.com/maps/search/?api=1&query=1000+Brickell+Ave+Miami+FL" target="_blank" class="btn-cleaner-link">
+          📍 Ver en Mapa
+        </a>
+        <a href="https://wa.me/17865550192" target="_blank" class="btn-cleaner-link" style="background:#e6fcf5; color:#0ca678; border-color:#c3fae8;">
+          💬 WhatsApp
+        </a>
+      </div>
+    </section>
+
+    <!-- PRÓXIMA CITA DE HOY -->
+    <section class="cleaner-card">
+      <div class="cleaner-card-header">
+        <div>
+          <span class="cleaner-tag-status pendiente">📅 SIGUIENTE (02:00 PM)</span>
+          <h2 style="font-size:16px; margin:8px 0 2px 0; color:#212529;">Carlos Mendoza</h2>
+          <p style="font-size:13px; color:#6c757d; margin:0;">1420 Ocean Dr #5B, Miami Beach</p>
+        </div>
+        <div style="text-align:right;">
+          <span style="font-size:15px; font-weight:800; color:#31013f;">$180</span>
+          <div style="font-size:11px; color:#6c757d;">Mensual</div>
+        </div>
+      </div>
+      <p style="font-size:12px; color:#495057; margin:6px 0;">
+        ⚠️ <b>Instrucción especial:</b> Piso de mármol italiano, utilizar únicamente limpiador de pH neutro.
+      </p>
+      <div class="cleaner-actions-grid">
+        <a href="https://www.google.com/maps/search/?api=1&query=1420+Ocean+Dr+Miami+Beach+FL" target="_blank" class="btn-cleaner-link">
+          📍 Ver en Mapa
+        </a>
+        <a href="tel:3055550143" class="btn-cleaner-link">
+          📞 Llamar
+        </a>
+      </div>
+    </section>
+
+    <!-- RESUMEN DE PAGO SEMANAL -->
+    <section class="cleaner-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="font-size:15px; margin:0; color:#31013f;">Resumen de la Semana</h3>
+        <span style="font-size:12px; background:#e7f5ff; color:#1864ab; font-weight:700; padding:3px 8px; border-radius:10px;">Cierre Viernes</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f3f5; font-size:13px;">
+        <span>Horas acumuladas</span>
+        <b>24.5 hrs</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f3f5; font-size:13px;">
+        <span>Servicios completados</span>
+        <b>8 casas</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:8px 0; font-size:14px; color:#2b8a3e; font-weight:800;">
+        <span>Pago estimado acumulado</span>
+        <span>$490.00</span>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="assets/js/demo-data.js"></script>
+  <script>
+    // Inicializar fecha y banner
+    document.addEventListener('DOMContentLoaded', () => {
+      renderDemoBanner('empleados');
+      const d = new Date();
+      const options = { weekday: 'short', month: 'short', day: 'numeric' };
+      document.getElementById('cleanerTodayDate').textContent = d.toLocaleDateString('es-ES', options);
+    });
+
+    // Temporizador interactivo
+    let seconds = 48 * 60 + 15;
+    let timerRunning = true;
+    let timerInterval = setInterval(() => {
+      if (!timerRunning) return;
+      seconds++;
+      const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+      const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+      const s = String(seconds % 60).padStart(2, '0');
+      const display = document.getElementById('cleanerTimerDisplay');
+      if (display) display.textContent = `${h}:${m}:${s}`;
+    }, 1000);
+
+    function toggleCleanerTimer() {
+      timerRunning = !timerRunning;
+      const btn = document.getElementById('btnPauseCleaner');
+      if (timerRunning) {
+        btn.textContent = '⏸️ Pausar';
+        btn.classList.remove('btn-cleaner-start');
+        btn.classList.add('btn-cleaner-pause');
+      } else {
+        btn.textContent = '▶️ Reanudar';
+        btn.classList.remove('btn-cleaner-pause');
+        btn.classList.add('btn-cleaner-start');
+      }
+    }
+
+    function finishCleanerJob() {
+      if (confirm('¿Finalizar servicio de limpieza de Carolina Pérez? Se notificará a la administradora y al cliente.')) {
+        timerRunning = false;
+        alert('✨ ¡Trabajo completado con éxito! Se ha registrado el tiempo en el panel administrativo.');
+      }
+    }
+  </script>
+</body>
+</html>
