@@ -542,7 +542,17 @@ const translations = {
     // Banner Promo
     "banner_text": "📲 Your Ad Sparkling app: appointments, history & more",
     "banner_btn": "Get the App!",
-    "banner_close_aria": "Close promotional banner"
+    "banner_close_aria": "Close promotional banner",
+
+    // Google Reviews & WhatsApp Quote
+    "reviews_google_badge": "Verified Google Reviews • Miami-Dade &amp; Broward",
+    "reviews_google_btn": "⭐ Leave a Google Review",
+    "btn_submit_form": "Send Quote via WhatsApp 💬",
+    "btn_sending": "Opening WhatsApp...",
+    "form_note": "* Clicking submit opens WhatsApp with all your details pre-filled for Anggie. No commitment.",
+    "success_title": "Your quote is ready for WhatsApp!",
+    "success_desc": "If WhatsApp didn't open automatically, tap the button below to send your details directly to Anggie.",
+    "btn_open_wa_now": "💬 Open WhatsApp &amp; Send"
   },
   es: {
     // Navigation
@@ -1086,7 +1096,17 @@ const translations = {
     // Banner Promo
     "banner_text": "📲 Tu app de Ad Sparkling: citas, historial y más",
     "banner_btn": "¡Descarga ya!",
-    "banner_close_aria": "Cerrar banner promocional"
+    "banner_close_aria": "Cerrar banner promocional",
+
+    // Google Reviews & WhatsApp Quote
+    "reviews_google_badge": "Reseñas Verificadas de Google • Miami-Dade &amp; Broward",
+    "reviews_google_btn": "⭐ Dejar Reseña en Google",
+    "btn_submit_form": "Enviar Cotización por WhatsApp 💬",
+    "btn_sending": "Abriendo WhatsApp...",
+    "form_note": "* Al enviar, se abrirá WhatsApp con todos tus datos listos para Anggie. Sin compromiso.",
+    "success_title": "¡Tu cotización está lista para WhatsApp!",
+    "success_desc": "Si WhatsApp no se abrió automáticamente, toca el botón de abajo para enviar tus datos directo a Anggie.",
+    "btn_open_wa_now": "💬 Abrir WhatsApp y Enviar"
   }
 };
 

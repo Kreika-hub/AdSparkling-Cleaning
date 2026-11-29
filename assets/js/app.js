@@ -110,7 +110,15 @@ function renderNotIncluded() {
 }
 
 // ============================================
-// FORMULARIO DE SOLICITUD / CONTACTO
+// CONFIGURACIÓN DE GOOGLE REVIEWS & WHATSAPP
+// ============================================
+// Reemplaza esta URL con tu enlace directo de Google Business Profile:
+// Ej: 'https://g.page/r/TU_ID_DE_NEGOCIO/review'
+const GOOGLE_REVIEW_URL = 'https://g.page/r/CTFUWlRaDRwmEBM/review';
+const ANGGIE_WHATSAPP_NUMBER = '17864582442';
+
+// ============================================
+// FORMULARIO DE SOLICITUD / CONTACTO -> WHATSAPP
 // ============================================
 function handleRequest(e) {
   e.preventDefault();
@@ -132,7 +140,7 @@ function handleRequest(e) {
     alert('Actualmente no prestamos servicio fuera de USA.');
     return;
   }
-  
+
   const cleanPhone = phone.replace(/[^0-9]/g, '');
   if (cleanPhone.length < 10) {
     alert('Por favor ingresa un número de teléfono válido de 10 dígitos.');
@@ -146,76 +154,90 @@ function handleRequest(e) {
   if (name.length < 2) { alert('Por favor ingresa tu nombre completo'); return; }
   if (address.length < 5) { alert('Por favor ingresa una dirección completa'); return; }
 
-  // Loading state
-  if (btn) {
-    btn.disabled = true;
-    if (btnText) btnText.style.display = 'none';
-    if (btnLoader) btnLoader.style.display = 'inline-block';
-  }
-
   const sizeEl = document.getElementById('reqSize') || document.getElementById('contactSize');
   const freqEl = document.getElementById('reqFreq') || document.getElementById('contactFreq');
   const notesEl = document.getElementById('reqNotes') || document.getElementById('contactNotes');
   const serviceTypeEl = document.getElementById('reqServiceType');
+  const sourceEl = document.getElementById('reqSource');
 
-  const size = sizeEl ? sizeEl.value : null;
-  const freq = freqEl ? freqEl.value : null;
+  const size = sizeEl ? sizeEl.value.trim() : '';
+  const freqVal = freqEl ? freqEl.value : '';
+  const freqText = freqEl && freqEl.selectedIndex > 0 ? freqEl.options[freqEl.selectedIndex].text : 'No especificada';
   const notes = notesEl ? notesEl.value.trim() : '';
   const serviceType = serviceTypeEl ? serviceTypeEl.value : 'regular';
+  const serviceTypeText = serviceTypeEl && serviceTypeEl.selectedIndex >= 0
+    ? serviceTypeEl.options[serviceTypeEl.selectedIndex].text
+    : serviceType;
+  const sourceText = sourceEl && sourceEl.selectedIndex >= 0
+    ? sourceEl.options[sourceEl.selectedIndex].text
+    : 'Web / Google';
 
   const extras = [];
   document.querySelectorAll('#requestExtras input:checked').forEach(el => {
     extras.push(el.dataset.name || el.value);
   });
 
-  const sourceEl = document.getElementById('reqSource');
-  let source = sourceEl ? sourceEl.value : 'website';
-
   const urlParams = new URLSearchParams(window.location.search);
   const referralCode = urlParams.get('ref');
-  
-  if (referralCode && source === 'website') {
-    source = 'referral';
+
+  const sizeLabel = size
+    ? `${parseInt(size, 10).toLocaleString()} sqft (≈ ${Math.round(parseInt(size, 10) / 10.764).toLocaleString()} m²)`
+    : 'No especificado';
+
+  // Construir mensaje completo y estructurado para Anggie
+  const lines = [
+    '✨ *NUEVA SOLICITUD DE COTIZACIÓN — Ad Sparkling Cleaning* ✨',
+    '',
+    `👤 *Cliente:* ${name}`,
+    `📞 *Teléfono:* ${countryCode} ${phone}`,
+    `📍 *Condado:* ${county || 'No especificado'}`,
+    `🏠 *Dirección:* ${address}`,
+    `🧹 *Tipo de limpieza:* ${serviceTypeText}`,
+    `📐 *Tamaño aprox.:* ${sizeLabel}`,
+    `📅 *Frecuencia:* ${freqText}`,
+    `➕ *Adicionales:* ${extras.length ? extras.join(', ') : 'Ninguno'}`,
+    `📝 *Notas:* ${notes || 'Sin notas adicionales'}`,
+    `🔎 *Nos conoció por:* ${sourceText}`
+  ];
+
+  if (referralCode) {
+    lines.push(`🎁 *Código de referido:* ${referralCode}`);
   }
 
-  const lead = {
-    id: 'l-' + Date.now(),
-    name,
-    phone,
-    address,
-    service_type: serviceType,
-    size_sqft: size ? parseInt(size) : null,
-    frequency: freq || null,
-    notes: (extras.length ? `Extras: ${extras.join(', ')}. ` : '') + (notes || ''),
-    status: 'nuevo',
-    source: source,
-    referral_code: referralCode || null,
-    created_at: new Date().toISOString()
-  };
+  const waUrl = `https://wa.me/${ANGGIE_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
 
-  // Guardar lead
-  saveLeadFromLanding(lead).then((cloudSuccess) => {
-    const form = document.getElementById('requestForm') || document.getElementById('contactForm');
-    const success = document.getElementById('requestSuccess') || document.getElementById('formSuccess');
+  // Evento de conversión para Google Tag Manager / Analytics
+  if (typeof window.gtag === 'function') {
+    window.gtag('event', 'generate_lead', {
+      method: 'whatsapp',
+      service_type: serviceType,
+      county: county
+    });
+  }
 
-    if (btn) {
-      btn.disabled = false;
-      if (btnText) btnText.style.display = 'inline';
-      if (btnLoader) btnLoader.style.display = 'none';
-    }
+  // Abrir WhatsApp directamente con todas las especificaciones
+  window.open(waUrl, '_blank', 'noopener,noreferrer');
 
-    if (cloudSuccess) {
-      if (form) form.style.display = 'none';
-      if (success) {
-        success.style.display = 'block';
-        success.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    } else {
-      alert('No pudimos enviar tu solicitud, escríbenos por WhatsApp para atenderte de inmediato.');
-      const waMsg = encodeURIComponent(`Hola Anggie, intenté enviar una solicitud desde la web para ${name} (${phone}) pero hubo un problema técnico. ¿Podrías cotizarme?`);
-      window.open(`https://wa.me/17864582442?text=${waMsg}`, '_blank');
-    }
-  });
+  // Mostrar confirmación visual con botón de respaldo por si el navegador bloqueó el popup
+  const form = document.getElementById('requestForm') || document.getElementById('contactForm');
+  const success = document.getElementById('requestSuccess') || document.getElementById('formSuccess');
+  const successWaBtn = document.getElementById('successWaBtn');
+
+  if (successWaBtn) {
+    successWaBtn.href = waUrl;
+  }
+
+  if (btn) {
+    btn.disabled = false;
+    if (btnText) btnText.style.display = 'inline';
+    if (btnLoader) btnLoader.style.display = 'none';
+  }
+
+  if (form) form.style.display = 'none';
+  if (success) {
+    success.style.display = 'block';
+    success.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 }
 
 // Cotizador de la landing si existe
@@ -288,5 +310,9 @@ document.addEventListener('DOMContentLoaded', () => {
   renderNotIncluded();
   renderApprovedTestimonials();
   initScrollAnimations();
-}
-);
+
+  const googleReviewBtn = document.getElementById('googleReviewBtn');
+  if (googleReviewBtn && GOOGLE_REVIEW_URL) {
+    googleReviewBtn.href = GOOGLE_REVIEW_URL;
+  }
+});

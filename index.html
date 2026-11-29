@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NVZHHH2N"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Ad Sparkling Cleaning LLC — Professional Cleaning Miami</title>
@@ -480,6 +487,27 @@
       <p class="section-eyebrow text-center" data-i18n="reviews_eyebrow">Client Reviews</p>
       <h2 class="section-title" data-i18n="reviews_headline">Happy homes, happy clients.</h2>
 
+      <div class="google-review-bar reveal">
+        <div class="google-rating-summary">
+          <svg class="google-g-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+          </svg>
+          <div>
+            <div class="google-rating-score">
+              <strong>5.0</strong>
+              <span class="google-stars" aria-label="5 out of 5 stars">★★★★★</span>
+            </div>
+            <span class="google-rating-label" data-i18n="reviews_google_badge">Verified Google Reviews • Miami-Dade &amp; Broward</span>
+          </div>
+        </div>
+        <a id="googleReviewBtn" href="https://g.page/r/CTFUWlRaDRwmEBM/review" target="_blank" rel="noopener noreferrer" class="btn-google-review">
+          <span data-i18n="reviews_google_btn">⭐ Leave a Google Review</span>
+        </a>
+      </div>
+
       <div class="testimonials-wrap">
         <div class="testimonials-grid" id="testimonialsGrid">
           <div class="testimonial-card reveal">
@@ -713,18 +741,18 @@
           </div>
 
           <button type="submit" class="btn-submit" id="submitBtn">
-            <span class="btn-text" data-i18n="btn_submit_form">Submit Quote Request</span>
-            <span class="btn-loader" style="display:none;" data-i18n="btn_sending">Sending...</span>
+            <span class="btn-text" data-i18n="btn_submit_form">Send Quote via WhatsApp 💬</span>
+            <span class="btn-loader" style="display:none;" data-i18n="btn_sending">Opening WhatsApp...</span>
           </button>
-          <p class="form-note" data-i18n="form_note">* Anggie will personally contact you in under 2 hours with your exact price. No commitment.</p>
+          <p class="form-note" data-i18n="form_note">* Clicking submit opens WhatsApp with all your details pre-filled for Anggie. No commitment.</p>
         </form>
 
         <div id="requestSuccess" class="form-success" style="display:none;">
           <div class="success-icon">✓</div>
-          <h4 data-i18n="success_title">Request sent successfully!</h4>
-          <p data-i18n="success_desc">Anggie received your request and will contact you soon with your personalized quote.</p>
+          <h4 data-i18n="success_title">Your quote is ready for WhatsApp!</h4>
+          <p data-i18n="success_desc">If WhatsApp didn't open automatically, tap the button below to send your details directly to Anggie.</p>
           <div class="success-actions">
-            <button type="button" class="btn-primary" onclick="window.location.reload()">🏠 Back to Website</button>
+            <a id="successWaBtn" href="https://wa.me/17864582442" target="_blank" rel="noopener noreferrer" class="btn-wa-success" data-i18n="btn_open_wa_now">💬 Open WhatsApp &amp; Send</a>
             <button type="button" class="btn-secondary" onclick="document.getElementById('requestSuccess').style.display='none'; document.getElementById('requestForm').style.display='block'; document.getElementById('requestForm').reset();" data-i18n="btn_another">Send another request</button>
           </div>
         </div>
