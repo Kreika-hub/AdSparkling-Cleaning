@@ -84,9 +84,47 @@ document.addEventListener('DOMContentLoaded', () => {
       rootMargin: '0px 0px -40px 0px'
     });
 
-    revealElements.forEach(el => observer.observe(el));
+    revealElements.forEach((el, idx) => {
+      // Sutil cascada en grupos de tarjetas
+      if (el.matches('.service-card, .plan-card, .testimonial-card, .how-step, .hero-card')) {
+        el.style.transitionDelay = `${(idx % 4) * 80}ms`;
+      }
+      observer.observe(el);
+    });
   } else {
-    // Fallback if IntersectionObserver not available
     revealElements.forEach(el => el.classList.add('visible'));
+  }
+
+  // 6. Top Scroll Progress Bar
+  const progressBar = document.createElement('div');
+  progressBar.className = 'scroll-progress-bar';
+  progressBar.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(progressBar);
+
+  const updateScrollProgress = () => {
+    const doc = document.documentElement;
+    const maxScroll = doc.scrollHeight - window.innerHeight;
+    if (maxScroll <= 0) return;
+    const pct = Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100));
+    progressBar.style.width = pct + '%';
+  };
+  window.addEventListener('scroll', updateScrollProgress, { passive: true });
+  updateScrollProgress();
+
+  // 7. Interactive 3D Tilt on Desktop iPhone Mockup
+  const canHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const phoneFrame = document.querySelector('.iphone-frame');
+  if (canHover && phoneFrame) {
+    phoneFrame.addEventListener('mousemove', (e) => {
+      const rect = phoneFrame.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width - 0.5;
+      const y = (e.clientY - rect.top) / rect.height - 0.5;
+      const rotateY = (x * 14).toFixed(2);
+      const rotateX = (-y * 12).toFixed(2);
+      phoneFrame.style.transform = `perspective(900px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-4px)`;
+    });
+    phoneFrame.addEventListener('mouseleave', () => {
+      phoneFrame.style.transform = '';
+    });
   }
 });
