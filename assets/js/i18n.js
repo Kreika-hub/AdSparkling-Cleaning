@@ -568,7 +568,23 @@ const translations = {
     "mock_rate": "Rate Our Work",
     "portal_trust_rated": "5.0 Rated",
     "portal_trust_area": "Miami-Dade &amp; Broward",
-    "portal_trust_staff": "Trusted &amp; verified staff"
+    "portal_trust_staff": "Trusted &amp; verified staff",
+
+    // Unified Stepper Quote
+    "how_step1": "Your Space",
+    "how_step2": "Details",
+    "how_step3": "Contact",
+    "how_tagline": "Fill in a few quick details and Anggie will send your personalized quote via WhatsApp in under 2 hours.",
+    "step1_title": "What type of cleaning do you need?",
+    "step2_title": "Tell us about your space",
+    "step3_title": "Almost done — who are we quoting?",
+    "chip_regular": "Regular / Home",
+    "chip_deep": "Deep Cleaning",
+    "chip_move": "Move-In / Out",
+    "chip_post": "Post-Construction",
+    "chip_commercial": "Commercial",
+    "step_next": "Next →",
+    "step_back": "← Back"
   },
   es: {
     // Navigation
@@ -1138,7 +1154,23 @@ const translations = {
     "mock_rate": "Califica Nuestro Trabajo",
     "portal_trust_rated": "5.0 Calificación",
     "portal_trust_area": "Miami-Dade &amp; Broward",
-    "portal_trust_staff": "Personal verificado y confiable"
+    "portal_trust_staff": "Personal verificado y confiable",
+
+    // Unified Stepper Quote
+    "how_step1": "Tu Espacio",
+    "how_step2": "Detalles",
+    "how_step3": "Contacto",
+    "how_tagline": "Completa estos breves datos y Anggie te enviará tu cotización personalizada por WhatsApp en menos de 2 horas.",
+    "step1_title": "¿Qué tipo de limpieza necesitas?",
+    "step2_title": "Cuéntanos sobre tu espacio",
+    "step3_title": "¡Ya casi! ¿A quién cotizamos?",
+    "chip_regular": "Regular / Hogar",
+    "chip_deep": "Limpieza Profunda",
+    "chip_move": "Mudanza (In / Out)",
+    "chip_post": "Post-Construcción",
+    "chip_commercial": "Comercial / Oficina",
+    "step_next": "Siguiente →",
+    "step_back": "← Atrás"
   }
 };
 

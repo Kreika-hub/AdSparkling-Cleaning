@@ -78,7 +78,7 @@ function getConfig() {
 function renderExtras() {
   const cfg = getConfig();
   const container = document.getElementById('extrasBubbles');
-  const requestContainer = document.getElementById('requestExtras');
+  const requestContainer = document.getElementById('requestExtras') || document.getElementById('stepperExtras');
 
   if (container) {
     const active = cfg.extras.filter(e => e.active);
@@ -315,4 +315,184 @@ document.addEventListener('DOMContentLoaded', () => {
   if (googleReviewBtn && GOOGLE_REVIEW_URL) {
     googleReviewBtn.href = GOOGLE_REVIEW_URL;
   }
+
+  // Conectar botones de los planes al Stepper
+  document.querySelectorAll('.btn-plan-quote').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const svc = btn.getAttribute('data-plan-service');
+      const freq = btn.getAttribute('data-plan-freq');
+      if (svc) {
+        const radio = document.querySelector(`input[name="stepService"][value="${svc}"]`);
+        if (radio) radio.checked = true;
+      }
+      const freqSel = document.getElementById('sFreq');
+      if (freqSel && freq) freqSel.value = freq;
+      setStepperStep(1);
+      const target = document.getElementById('proceso') || document.getElementById('solicitar');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
 });
+
+// ============================================
+// STEPPER QUOTE WIZARD -> WHATSAPP
+// ============================================
+function setStepperStep(step) {
+  document.querySelectorAll('.stepper-pane').forEach(p => p.classList.remove('active'));
+  const targetPane = step === 'success'
+    ? document.getElementById('stepPaneSuccess')
+    : document.getElementById(`stepPane${step}`);
+  if (targetPane) targetPane.classList.add('active');
+
+  document.querySelectorAll('#stepperRail .stepper-dot').forEach(dot => {
+    const s = parseInt(dot.getAttribute('data-step'), 10);
+    dot.classList.remove('active', 'done');
+    if (step === 'success' || s < step) {
+      dot.classList.add('done');
+    } else if (s === step) {
+      dot.classList.add('active');
+    }
+  });
+}
+
+function stepperNext(current) {
+  if (current === 1) {
+    const service = document.querySelector('input[name="stepService"]:checked');
+    const county = document.getElementById('sCounty')?.value || '';
+    if (!service) {
+      alert('Por favor selecciona el tipo de limpieza que necesitas.');
+      return;
+    }
+    if (!county) {
+      alert('Por favor selecciona tu condado.');
+      return;
+    }
+    if (county === 'Palm Beach' || county === 'Otro') {
+      alert('Aviso: Puede que se aplique un cargo adicional por distancia fuera del área principal (Miami-Dade / Broward).');
+    }
+    setStepperStep(2);
+  } else if (current === 2) {
+    const address = document.getElementById('sAddress')?.value.trim() || '';
+    if (address.length < 5) {
+      alert('Por favor ingresa la dirección de la propiedad.');
+      return;
+    }
+    updateStepperSummary();
+    setStepperStep(3);
+  }
+}
+
+function stepperBack(current) {
+  if (current > 1) setStepperStep(current - 1);
+}
+
+function updateStepperSummary() {
+  const summaryEl = document.getElementById('stepperSummary');
+  if (!summaryEl) return;
+  const serviceRadio = document.querySelector('input[name="stepService"]:checked');
+  const serviceLabel = serviceRadio ? serviceRadio.parentElement.textContent.trim() : '—';
+  const county = document.getElementById('sCounty')?.value || '—';
+  const freqEl = document.getElementById('sFreq');
+  const freqLabel = freqEl && freqEl.selectedIndex > 0 ? freqEl.options[freqEl.selectedIndex].text : 'Por definir';
+  const address = document.getElementById('sAddress')?.value.trim() || '—';
+  const size = document.getElementById('sSize')?.value.trim();
+
+  summaryEl.innerHTML = `
+    <div class="summary-chips">
+      <span>${serviceLabel}</span>
+      <span>📍 ${county}</span>
+      <span>📅 ${freqLabel}</span>
+      ${size ? `<span>📐 ${parseInt(size, 10).toLocaleString()} sqft</span>` : ''}
+      <span>🏠 ${address}</span>
+    </div>
+  `;
+}
+
+function stepperSend() {
+  const fName = document.getElementById('sFirstName')?.value.trim() || '';
+  const lName = document.getElementById('sLastName')?.value.trim() || '';
+  const name = `${fName} ${lName}`.trim();
+  const countryCode = document.getElementById('sCountryCode')?.value || '+1';
+  const phone = document.getElementById('sPhone')?.value.trim() || '';
+
+  if (countryCode !== '+1') {
+    alert('Actualmente no prestamos servicio fuera de USA.');
+    return;
+  }
+  if (name.length < 2) {
+    alert('Por favor ingresa tu nombre y apellido.');
+    return;
+  }
+  const cleanPhone = phone.replace(/[^0-9]/g, '');
+  if (cleanPhone.length < 10) {
+    alert('Por favor ingresa un número de teléfono válido de 10 dígitos.');
+    return;
+  }
+
+  const serviceRadio = document.querySelector('input[name="stepService"]:checked');
+  const serviceVal = serviceRadio ? serviceRadio.value : 'regular';
+  const serviceText = serviceRadio ? serviceRadio.parentElement.textContent.trim() : 'Regular';
+  const county = document.getElementById('sCounty')?.value || '';
+  const freqEl = document.getElementById('sFreq');
+  const freqText = freqEl && freqEl.selectedIndex > 0 ? freqEl.options[freqEl.selectedIndex].text : 'No especificada';
+  const address = document.getElementById('sAddress')?.value.trim() || '';
+  const size = document.getElementById('sSize')?.value.trim() || '';
+  const notes = document.getElementById('sNotes')?.value.trim() || '';
+  const sourceEl = document.getElementById('sSource');
+  const sourceText = sourceEl && sourceEl.selectedIndex >= 0 ? sourceEl.options[sourceEl.selectedIndex].text : 'Web / Google';
+
+  const extras = [];
+  document.querySelectorAll('#stepperExtras input:checked').forEach(el => {
+    extras.push(el.dataset.name || el.value);
+  });
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const referralCode = urlParams.get('ref');
+
+  const sizeLabel = size
+    ? `${parseInt(size, 10).toLocaleString()} sqft (≈ ${Math.round(parseInt(size, 10) / 10.764).toLocaleString()} m²)`
+    : 'No especificado';
+
+  const lines = [
+    '✨ *NUEVA SOLICITUD DE COTIZACIÓN — Ad Sparkling Cleaning* ✨',
+    '',
+    `👤 *Cliente:* ${name}`,
+    `📞 *Teléfono:* ${countryCode} ${phone}`,
+    `📍 *Condado:* ${county || 'No especificado'}`,
+    `🏠 *Dirección:* ${address}`,
+    `🧹 *Tipo de limpieza:* ${serviceText}`,
+    `📐 *Tamaño aprox.:* ${sizeLabel}`,
+    `📅 *Frecuencia:* ${freqText}`,
+    `➕ *Adicionales:* ${extras.length ? extras.join(', ') : 'Ninguno'}`,
+    `📝 *Notas:* ${notes || 'Sin notas adicionales'}`,
+    `🔎 *Nos conoció por:* ${sourceText}`
+  ];
+  if (referralCode) lines.push(`🎁 *Código de referido:* ${referralCode}`);
+
+  const waUrl = `https://wa.me/${ANGGIE_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
+
+  if (typeof window.gtag === 'function') {
+    window.gtag('event', 'generate_lead', {
+      method: 'whatsapp_stepper',
+      service_type: serviceVal,
+      county: county
+    });
+  }
+
+  window.open(waUrl, '_blank', 'noopener,noreferrer');
+
+  const waBtn = document.getElementById('stepperWaBtn');
+  if (waBtn) waBtn.href = waUrl;
+
+  setStepperStep('success');
+}
+
+function stepperReset() {
+  document.querySelectorAll('input[name="stepService"]').forEach(r => { r.checked = false; });
+  document.querySelectorAll('#stepperExtras input').forEach(c => { c.checked = false; });
+  ['sCounty', 'sFreq', 'sAddress', 'sSize', 'sNotes', 'sFirstName', 'sLastName', 'sPhone'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  setStepperStep(1);
+}

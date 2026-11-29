@@ -299,10 +299,6 @@
         <div class="plan-card plan-featured reveal">
           <div class="plan-header">
             <h3 class="plan-title" data-i18n="plan_biweekly_title">Biweekly Cleaning</h3>
-            <div class="plan-price-wrap">
-              <span class="plan-price-text" data-i18n="plan_biweekly_price">from $150</span>
-            </div>
-            <p class="plan-price-note" data-i18n="plans_note_sqft">Final price depends on home square footage</p>
           </div>
           <ul class="plan-features">
             <li data-i18n="plan_biweekly_f1">Supplies and professional equipment included</li>
@@ -452,32 +448,154 @@
     </div>
   </section>
 
-  <!-- ============ HOW IT WORKS ============ -->
-  <section id="proceso" class="section">
+  <!-- ============ HOW IT WORKS + STEPPER QUOTE ============ -->
+  <section id="proceso" class="section stepper-section">
     <div class="container">
       <p class="section-eyebrow text-center" data-i18n="how_eyebrow">Simple Process</p>
-      <h2 class="section-title" data-i18n="how_headline">It's easy to get started.</h2>
-      <p class="section-sub" data-i18n="how_tagline">Three simple steps to a spotless home.</p>
+      <h2 class="section-title text-center" data-i18n="how_headline">It's easy to get started.</h2>
+      <p class="section-sub text-center" data-i18n="how_tagline">Fill in a few quick details and Anggie will send your personalized quote via WhatsApp in under 2 hours.</p>
 
-      <div class="how-steps">
-        <div class="how-step reveal">
-          <div class="step-num">1</div>
-          <h3 data-i18n="how_step1">Fill the form</h3>
-          <p data-i18n="step1_desc">Tell us about your home: size, frequency, and any extras you'd like.</p>
+      <!-- Progress Rail -->
+      <div class="stepper-rail" id="stepperRail">
+        <div class="stepper-dot active" data-step="1">
+          <div class="dot-circle">1</div>
+          <span class="dot-label" data-i18n="how_step1">Your Space</span>
         </div>
-        <div class="how-arrow">→</div>
-        <div class="how-step reveal">
-          <div class="step-num">2</div>
-          <h3 data-i18n="how_step2">Get your quote</h3>
-          <p data-i18n="step2_desc">Anggie sends you a personalized price via WhatsApp in under 2 hours.</p>
+        <div class="stepper-line"></div>
+        <div class="stepper-dot" data-step="2">
+          <div class="dot-circle">2</div>
+          <span class="dot-label" data-i18n="how_step2">Details</span>
         </div>
-        <div class="how-arrow">→</div>
-        <div class="how-step reveal">
-          <div class="step-num">3</div>
-          <h3 data-i18n="how_step3">Schedule &amp; enjoy</h3>
-          <p data-i18n="step3_desc">Confirm your appointment and come home to a sparkling clean space.</p>
+        <div class="stepper-line"></div>
+        <div class="stepper-dot" data-step="3">
+          <div class="dot-circle">3</div>
+          <span class="dot-label" data-i18n="how_step3">Contact</span>
         </div>
       </div>
+
+      <!-- Stepper Card -->
+      <div class="stepper-card" id="solicitar">
+
+        <!-- STEP 1 -->
+        <div class="stepper-pane active" id="stepPane1">
+          <h3 class="stepper-pane-title" data-i18n="step1_title">What type of cleaning do you need?</h3>
+          <div class="stepper-service-grid">
+            <label class="service-chip"><input type="radio" name="stepService" value="regular"><span>🏠 <strong data-i18n="chip_regular">Regular / Home</strong></span></label>
+            <label class="service-chip"><input type="radio" name="stepService" value="deep"><span>✨ <strong data-i18n="chip_deep">Deep Cleaning</strong></span></label>
+            <label class="service-chip"><input type="radio" name="stepService" value="move"><span>📦 <strong data-i18n="chip_move">Move-In / Out</strong></span></label>
+            <label class="service-chip"><input type="radio" name="stepService" value="post_construction"><span>🏗️ <strong data-i18n="chip_post">Post-Construction</strong></span></label>
+            <label class="service-chip"><input type="radio" name="stepService" value="commercial"><span>🏢 <strong data-i18n="chip_commercial">Commercial</strong></span></label>
+          </div>
+          <div class="stepper-row">
+            <div class="stepper-field">
+              <label data-i18n="lbl_county">Service County *</label>
+              <select id="sCounty">
+                <option value="" data-i18n="opt_select">Select...</option>
+                <option value="Miami-Dade">Miami-Dade</option>
+                <option value="Broward">Broward</option>
+                <option value="Palm Beach">Palm Beach</option>
+                <option value="Otro">Other in FL</option>
+              </select>
+            </div>
+            <div class="stepper-field">
+              <label data-i18n="lbl_freq">Desired frequency</label>
+              <select id="sFreq">
+                <option value="" data-i18n="opt_select">Select...</option>
+                <option value="10" data-i18n="opt_10days">Every 10 days</option>
+                <option value="15" data-i18n="opt_biweekly">Biweekly</option>
+                <option value="30" data-i18n="opt_monthly">Monthly</option>
+                <option value="deep" data-i18n="opt_deep">Deep / Occasional</option>
+                <option value="once" data-i18n="opt_once">Just once</option>
+              </select>
+            </div>
+          </div>
+          <div class="stepper-nav">
+            <button type="button" class="btn-stepper-next" onclick="stepperNext(1)" data-i18n="step_next">Next →</button>
+          </div>
+        </div>
+
+        <!-- STEP 2 -->
+        <div class="stepper-pane" id="stepPane2">
+          <h3 class="stepper-pane-title" data-i18n="step2_title">Tell us about your space</h3>
+          <div class="stepper-field">
+            <label data-i18n="lbl_fulladdress">Property Address *</label>
+            <input type="text" id="sAddress" placeholder="123 Main St, Apt 4B" autocomplete="street-address">
+          </div>
+          <div class="stepper-row">
+            <div class="stepper-field">
+              <label data-i18n="lbl_size">Approx. size (sqft)</label>
+              <input type="number" id="sSize" placeholder="e.g. 1800" min="300" max="15000">
+            </div>
+            <div class="stepper-field">
+              <label data-i18n="lbl_source_form">How did you hear about us?</label>
+              <select id="sSource">
+                <option value="website">Web / Google</option>
+                <option value="facebook">Facebook / Instagram</option>
+                <option value="referral">Friend referral</option>
+                <option value="repeat_customer">Returning client</option>
+              </select>
+            </div>
+          </div>
+          <div class="stepper-field">
+            <label data-i18n="lbl_extras_form">Add-on services of interest</label>
+            <div class="stepper-extras" id="stepperExtras"></div>
+          </div>
+          <div class="stepper-field">
+            <label data-i18n="lbl_notes_form">Anything else? (pets, schedule, special areas)</label>
+            <textarea id="sNotes" rows="2" placeholder="Pets, schedule preference, special areas..."></textarea>
+          </div>
+          <div class="stepper-nav">
+            <button type="button" class="btn-stepper-back" onclick="stepperBack(2)" data-i18n="step_back">← Back</button>
+            <button type="button" class="btn-stepper-next" onclick="stepperNext(2)" data-i18n="step_next">Next →</button>
+          </div>
+        </div>
+
+        <!-- STEP 3 -->
+        <div class="stepper-pane" id="stepPane3">
+          <h3 class="stepper-pane-title" data-i18n="step3_title">Almost done — who are we quoting?</h3>
+          <div class="stepper-row">
+            <div class="stepper-field">
+              <label data-i18n="lbl_firstname">First Name *</label>
+              <input type="text" id="sFirstName" placeholder="First name" autocomplete="given-name">
+            </div>
+            <div class="stepper-field">
+              <label data-i18n="lbl_lastname">Last Name *</label>
+              <input type="text" id="sLastName" placeholder="Last name" autocomplete="family-name">
+            </div>
+          </div>
+          <div class="stepper-row">
+            <div class="stepper-field" style="flex:0 0 130px;">
+              <label data-i18n="lbl_tel">Code</label>
+              <select id="sCountryCode">
+                <option value="+1">🇺🇸 +1</option>
+                <option value="other">🌍 Other</option>
+              </select>
+            </div>
+            <div class="stepper-field">
+              <label>&nbsp;</label>
+              <input type="tel" id="sPhone" placeholder="(305) 000-0000" autocomplete="tel">
+            </div>
+          </div>
+          <div class="stepper-summary" id="stepperSummary" aria-live="polite"></div>
+          <div class="stepper-nav">
+            <button type="button" class="btn-stepper-back" onclick="stepperBack(3)" data-i18n="step_back">← Back</button>
+            <button type="button" class="btn-stepper-send" id="stepperSendBtn" onclick="stepperSend()" data-i18n="btn_submit_form">Send Quote via WhatsApp 💬</button>
+          </div>
+          <p class="form-note" data-i18n="form_note">* Opens WhatsApp with all details pre-filled for Anggie. No commitment.</p>
+        </div>
+
+        <!-- SUCCESS -->
+        <div class="stepper-pane" id="stepPaneSuccess">
+          <div class="stepper-success-wrap">
+            <div class="stepper-success-icon">✓</div>
+            <h3 data-i18n="success_title">Your quote is ready for WhatsApp!</h3>
+            <p data-i18n="success_desc">If WhatsApp didn't open automatically, tap the button below.</p>
+            <a id="stepperWaBtn" href="https://wa.me/17864582442" target="_blank" rel="noopener noreferrer" class="btn-wa-success" data-i18n="btn_open_wa_now">💬 Open WhatsApp &amp; Send</a>
+            <button type="button" class="btn-stepper-back" onclick="stepperReset()" style="margin-top:12px;" data-i18n="btn_another">Send another request</button>
+          </div>
+        </div>
+
+      </div><!-- /stepper-card -->
     </div>
   </section>
 
@@ -651,125 +769,7 @@
     </div>
   </section>
 
-  <!-- ============ QUOTE FORM ============ -->
-  <section id="solicitar" class="section">
-    <div class="container">
-      <p class="section-eyebrow text-center" data-i18n="form_eyebrow">Free Quote</p>
-      <h2 class="section-title" data-i18n="form_section_title">Request your personalized quote</h2>
-      <p class="section-sub" data-i18n="form_section_sub">Tell us about your home and receive a tailored quote in under 2 hours.</p>
 
-      <div class="request-card">
-        <form id="requestForm" onsubmit="handleRequest(event)">
-          <div class="form-row">
-            <div class="form-field">
-              <label data-i18n="lbl_firstname">First Name *</label>
-              <input type="text" id="reqFirstName" required placeholder="First name">
-            </div>
-            <div class="form-field">
-              <label data-i18n="lbl_lastname">Last Name *</label>
-              <input type="text" id="reqLastName" required placeholder="Last name">
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-field">
-              <label data-i18n="lbl_tel">Phone *</label>
-              <div style="display:flex; gap:10px;">
-                <select id="reqCountryCode" style="width:120px; padding:12px; border:1px solid var(--border); background:var(--bg-alt); color:var(--text); border-radius:var(--radius-sm);">
-                  <option value="+1">🇺🇸 +1</option>
-                  <option value="other">🌍 Other</option>
-                </select>
-                <input type="tel" id="reqPhone" required placeholder="(305) 000-0000" style="flex:1;">
-              </div>
-            </div>
-            <div class="form-field">
-              <label data-i18n="lbl_county">Service County *</label>
-              <select id="reqCounty" required>
-                <option value="">Select...</option>
-                <option value="Miami-Dade">Miami-Dade</option>
-                <option value="Broward">Broward</option>
-                <option value="Palm Beach">Palm Beach (surcharge possible)</option>
-                <option value="Otro">Other in FL (surcharge possible)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-field">
-            <label data-i18n="lbl_service_type">Type of Cleaning *</label>
-            <select id="reqServiceType" required>
-              <option value="regular">🧹 Regular / Residential (Maintenance)</option>
-              <option value="deep">✨ Deep Cleaning / One-time</option>
-              <option value="post_construction">🏗️ Post-Construction / Renovation</option>
-              <option value="move">📦 Move-In / Move-Out</option>
-              <option value="commercial">🏢 Commercial / Office</option>
-            </select>
-          </div>
-
-          <div class="form-field">
-            <label data-i18n="lbl_fulladdress">Property Address *</label>
-            <input type="text" id="reqAddress" required placeholder="123 Main St, Apt 4B" data-i18n="ph_address">
-          </div>
-
-          <div class="form-row">
-            <div class="form-field">
-              <label data-i18n="lbl_size">Approximate size (sqft)</label>
-              <input type="number" id="reqSize" placeholder="e.g. 1800" min="300" max="15000" data-i18n="ph_size" oninput="updateM2Hint(this.value)">
-              <div id="reqSizeM2Hint" style="font-size:11px; color:var(--accent-dark); margin-top:4px;">1,800 sqft ≈ 167 m²</div>
-            </div>
-            <div class="form-field">
-              <label data-i18n="lbl_freq">Desired frequency</label>
-              <select id="reqFreq">
-                <option value="" data-i18n="opt_select">Select...</option>
-                <option value="10" data-i18n="opt_10days">Every 10 days</option>
-                <option value="15" data-i18n="opt_biweekly">Biweekly</option>
-                <option value="30" data-i18n="opt_monthly">Monthly</option>
-                <option value="deep" data-i18n="opt_deep">Deep / Occasional</option>
-                <option value="once" data-i18n="opt_once">Just once</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-field">
-            <label data-i18n="lbl_extras_form">Add-on services of interest</label>
-            <div class="request-extras" id="requestExtras">
-              <!-- Dynamic checkboxes from config -->
-            </div>
-          </div>
-
-          <div class="form-field">
-            <label data-i18n="lbl_notes_form">Anything else we should know?</label>
-            <textarea id="reqNotes" rows="3" placeholder="Pets? Special areas? Schedule preference?" data-i18n="ph_notes"></textarea>
-          </div>
-
-          <div class="form-field">
-            <label data-i18n="lbl_source_form">How did you hear about us?</label>
-            <select id="reqSource">
-              <option value="website">Web / Google</option>
-              <option value="facebook">Facebook / Instagram</option>
-              <option value="referral">Friend referral</option>
-              <option value="repeat_customer">Returning client</option>
-            </select>
-          </div>
-
-          <button type="submit" class="btn-submit" id="submitBtn">
-            <span class="btn-text" data-i18n="btn_submit_form">Send Quote via WhatsApp 💬</span>
-            <span class="btn-loader" style="display:none;" data-i18n="btn_sending">Opening WhatsApp...</span>
-          </button>
-          <p class="form-note" data-i18n="form_note">* Clicking submit opens WhatsApp with all your details pre-filled for Anggie. No commitment.</p>
-        </form>
-
-        <div id="requestSuccess" class="form-success" style="display:none;">
-          <div class="success-icon">✓</div>
-          <h4 data-i18n="success_title">Your quote is ready for WhatsApp!</h4>
-          <p data-i18n="success_desc">If WhatsApp didn't open automatically, tap the button below to send your details directly to Anggie.</p>
-          <div class="success-actions">
-            <a id="successWaBtn" href="https://wa.me/17864582442" target="_blank" rel="noopener noreferrer" class="btn-wa-success" data-i18n="btn_open_wa_now">💬 Open WhatsApp &amp; Send</a>
-            <button type="button" class="btn-secondary" onclick="document.getElementById('requestSuccess').style.display='none'; document.getElementById('requestForm').style.display='block'; document.getElementById('requestForm').reset();" data-i18n="btn_another">Send another request</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <!-- ============ FOOTER ============ -->
   <footer class="footer">
