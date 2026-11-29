@@ -1632,3 +1632,49 @@ html {
     width: 100%;
   }
 }
+
+/* ── Always-Visible Language Switcher Outside Hamburger Menu ── */
+.nav-right-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.nav-right-controls .lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.navbar.scrolled .nav-right-controls .lang-switcher {
+  background: #f3edf6;
+  border-color: var(--border);
+}
+
+.nav-right-controls .lang-btn {
+  min-width: 34px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.navbar.scrolled .nav-right-controls .lang-btn {
+  color: var(--text-sec);
+}
+
+.nav-right-controls .lang-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+}

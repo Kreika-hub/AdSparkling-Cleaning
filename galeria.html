@@ -42,22 +42,27 @@
 <body>
 
   <!-- NAVBAR -->
-  <nav class="navbar">
+  <nav class="navbar" id="navbar">
     <div class="container nav-container">
-      <a href="index.html">
+      <a href="index.html" class="logo" aria-label="Ad Sparkling Cleaning — Home">
         <img src="assets/images/logo-color.svg" alt="Ad Sparkling Cleaning" class="logo-img">
       </a>
-      <div class="nav-links">
+      <div class="nav-links" id="navLinks">
         <a href="index.html" data-i18n="nav_home">Home</a>
         <a href="index.html#servicios" data-i18n="nav_services">Services</a>
-        <a href="galeria.html" style="color:var(--primary); font-weight:800;" data-i18n="nav_gallery">Work & Philosophy</a>
+        <a href="galeria.html" style="color:var(--primary); font-weight:800;" data-i18n="nav_gallery">Work &amp; Philosophy</a>
         <a href="index.html#proceso" data-i18n="nav_how">How It Works</a>
         <a href="index.html#testimonios" data-i18n="nav_reviews">Reviews</a>
+        <a href="index.html#solicitar" class="btn-nav-cta" data-i18n="nav_quote">Get a Quote</a>
+      </div>
+      <div class="nav-right-controls">
         <div class="lang-switcher">
           <button class="lang-btn active" data-lang="en" onclick="setLanguage('en')">EN</button>
           <button class="lang-btn" data-lang="es" onclick="setLanguage('es')">ES</button>
         </div>
-        <a href="index.html#solicitar" class="btn-nav-cta" data-i18n="nav_quote">Get a Quote</a>
+        <button class="menu-toggle" id="menuToggle" onclick="toggleMenu()" aria-label="Menu">
+          <span></span><span></span><span></span>
+        </button>
       </div>
     </div>
   </nav>
@@ -65,7 +70,6 @@
   <!-- HERO STORYTELLING -->
   <header class="gallery-hero">
     <div class="container">
-      <div class="gallery-hero-badge" data-i18n="gal_hero_badge">✦ The Value of Living in Harmony</div>
       <h1 data-i18n="gal_hero_title">Your Home: Your Sanctuary of Peace & Clarity</h1>
       <p data-i18n="gal_hero_sub">
         Professional cleaning is not an expense—it is the smartest investment in your most non-renewable resource: <strong>your time</strong> and your family's tranquility.
@@ -309,8 +313,6 @@
       </div>
     </div>
   </section>
-    </div>
-  </section>
 
 
   <!-- FOOTER -->
@@ -322,6 +324,7 @@
   </footer>
 
   <script src="assets/js/i18n.js"></script>
+  <script src="assets/js/landing.js"></script>
   <script src="assets/js/inline-logos.js" defer></script>
 </body>
 </html>

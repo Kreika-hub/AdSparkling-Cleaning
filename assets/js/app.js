@@ -511,17 +511,13 @@ function stepperSend() {
   const countryCode = document.getElementById('sCountryCode')?.value || '+1';
   const phone = document.getElementById('sPhone')?.value.trim() || '';
 
-  if (countryCode !== '+1') {
-    alert(es ? 'Actualmente no prestamos servicio fuera de USA.' : 'We currently only serve areas within the USA.');
-    return;
-  }
   if (name.length < 2) {
     alert(es ? 'Por favor ingresa tu nombre y apellido.' : 'Please enter your first and last name.');
     return;
   }
   const cleanPhone = phone.replace(/[^0-9]/g, '');
-  if (cleanPhone.length < 10) {
-    alert(es ? 'Por favor ingresa un número de teléfono válido de 10 dígitos.' : 'Please enter a valid 10-digit phone number.');
+  if (cleanPhone.length < 7) {
+    alert(es ? 'Por favor ingresa un número de teléfono válido.' : 'Please enter a valid phone number.');
     return;
   }
 
