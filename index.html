@@ -539,81 +539,102 @@
     </div>
   </section>
 
-  <!-- ============ DESCARGA TU APP ============ -->
-  <section id="app" class="section section-alt">
-    <div class="container app-section-wrap">
-      <p class="section-eyebrow text-center" data-i18n="app_eyebrow">AD SPARKLING CLIENT PORTAL</p>
-      <h2 class="section-title text-center" data-i18n="app_headline">Your cleaning app, right on your phone.</h2>
-      <p class="section-sub text-center" data-i18n="app_tagline">View upcoming appointments, request adjustments, check cleaning history, and rate our work in seconds.</p>
+  <!-- ============ CLIENT PORTAL COMING SOON SHOWCASE ============ -->
+  <section id="app" class="portal-showcase-section">
+    <div class="portal-showcase-bg" aria-hidden="true"></div>
+    <div class="container portal-showcase-grid">
 
-      <div class="app-card reveal">
-        <span class="app-badge-pill">✦ PWA Mobile App</span>
+      <!-- LEFT: Copy & CTA -->
+      <div class="portal-showcase-copy reveal">
+        <span class="portal-coming-badge" data-i18n="portal_coming_soon">COMING SOON ✨</span>
 
-        <!-- In-App Browser Warning (Instagram/Facebook/TikTok/Line) -->
-        <div id="appInAppWarning" class="app-inapp-alert" role="alert">
-          <span style="font-size:20px;">⚠️</span>
-          <span data-i18n="app_inapp_warning">⚠️ Open this page in Safari or Chrome to install the app on your home screen.</span>
+        <h2 class="portal-showcase-title" data-i18n="portal_promo_title">
+          AD SPARKLING<br>CLIENT PORTAL
+        </h2>
+
+        <p class="portal-showcase-lead" data-i18n="portal_promo_sub">
+          Your cleaning app, right on your phone.
+        </p>
+
+        <p class="portal-showcase-desc" data-i18n="portal_promo_desc">
+          View upcoming appointments, request adjustments, check cleaning history, and rate our work in seconds.
+        </p>
+
+        <div class="portal-showcase-actions">
+          <a href="#solicitar" class="btn-portal-explore" data-i18n="portal_promo_cta">
+            EXPLORE THE PORTAL →
+          </a>
         </div>
+      </div>
 
-        <!-- iOS Instructions (iPhone / iPad) -->
-        <div id="appPlatformIos" class="app-steps-container" style="display:none;">
-          <h3 class="app-steps-title" data-i18n="app_ios_title">How to install on iPhone &amp; iPad</h3>
-          <ol class="app-step-list">
-            <li class="app-step-item">
-              <span class="app-step-num">1</span>
-              <span class="app-step-text" data-i18n="app_ios_step1">Open this page in <strong>Safari</strong></span>
-            </li>
-            <li class="app-step-item">
-              <span class="app-step-num">2</span>
-              <span class="app-step-text" data-i18n="app_ios_step2">Tap the <strong>Share</strong> button (box with upward arrow ⎋)</span>
-            </li>
-            <li class="app-step-item">
-              <span class="app-step-num">3</span>
-              <span class="app-step-text" data-i18n="app_ios_step3">Scroll down and select <strong>Add to Home Screen</strong></span>
-            </li>
-          </ol>
-          <div class="app-cta-row">
-            <a href="portal.html" class="btn-app-portal" data-i18n="app_ios_btn">Open Client App</a>
+      <!-- RIGHT: iPhone Mockup -->
+      <div class="portal-showcase-visual reveal">
+        <span class="showcase-sparkle sp-1" aria-hidden="true">✦</span>
+        <span class="showcase-sparkle sp-2" aria-hidden="true">✦</span>
+        <span class="showcase-sparkle sp-3" aria-hidden="true">✦</span>
+
+        <div class="iphone-frame" aria-label="Ad Sparkling Client Portal mobile preview">
+          <div class="iphone-notch"></div>
+          <div class="iphone-screen">
+
+            <!-- App Header -->
+            <div class="mock-app-header">
+              <span class="mock-menu-icon" aria-hidden="true">☰</span>
+              <span class="mock-brand-word">ADSPARKLING</span>
+              <span class="mock-bell-icon" aria-hidden="true">🔔</span>
+            </div>
+
+            <!-- App Body -->
+            <div class="mock-app-body">
+              <div class="mock-card">
+                <div class="mock-card-title" data-i18n="mock_upcoming">Upcoming Appointment</div>
+                <div class="mock-appt-date">Dec 5, &nbsp;7:30 pm</div>
+                <div class="mock-appt-sub" data-i18n="mock_appt_sub">Biweekly Cleaning - Dec 5</div>
+                <div class="mock-btn-adjust" data-i18n="mock_adjust">Adjust</div>
+              </div>
+
+              <div class="mock-card mock-card-row">
+                <div>
+                  <div class="mock-card-title" data-i18n="mock_history">Cleaning History</div>
+                  <div class="mock-appt-sub" data-i18n="mock_history_sub">View past visits &amp; receipts</div>
+                </div>
+                <span class="mock-chevron" aria-hidden="true">›</span>
+              </div>
+
+              <div class="mock-card mock-card-dark">
+                <div class="mock-rate-title" data-i18n="mock_rate">Rate Our Work</div>
+                <div class="mock-stars" aria-label="5 stars">★ ★ ★ ★ ★</div>
+              </div>
+            </div>
+
+            <!-- App Bottom Tab Bar -->
+            <div class="mock-tabbar" aria-hidden="true">
+              <span class="mock-tab active">⌂</span>
+              <span class="mock-tab">📅</span>
+              <span class="mock-tab">🔔</span>
+              <span class="mock-tab">👤</span>
+            </div>
+
           </div>
         </div>
+      </div>
 
-        <!-- Android Instructions -->
-        <div id="appPlatformAndroid" class="app-steps-container" style="display:none;">
-          <h3 class="app-steps-title" data-i18n="app_android_title">How to install on Android</h3>
-          <ol class="app-step-list">
-            <li class="app-step-item">
-              <span class="app-step-num">1</span>
-              <span class="app-step-text" data-i18n="app_android_step1">Open this page in <strong>Google Chrome</strong></span>
-            </li>
-            <li class="app-step-item">
-              <span class="app-step-num">2</span>
-              <span class="app-step-text" data-i18n="app_android_step2">Tap the <strong>three dots ⋮</strong> menu in the upper corner</span>
-            </li>
-            <li class="app-step-item">
-              <span class="app-step-num">3</span>
-              <span class="app-step-text" data-i18n="app_android_step3">Tap <strong>Install app</strong> or <strong>Add to Home screen</strong></span>
-            </li>
-          </ol>
-          <div class="app-cta-row">
-            <a href="portal.html#instalar" class="btn-app-portal" data-i18n="app_android_btn">Open &amp; Install App</a>
-          </div>
+    </div>
+
+    <!-- Bottom Trust Strip -->
+    <div class="portal-showcase-trust">
+      <div class="container portal-trust-inner">
+        <div class="portal-trust-item">
+          <span class="trust-stars">★★★★★</span>
+          <strong data-i18n="portal_trust_rated">5.0 Rated</strong>
         </div>
-
-        <!-- Desktop / Other Platform Instructions -->
-        <div id="appPlatformDesktop" class="app-steps-container">
-          <h3 class="app-steps-title" data-i18n="app_desktop_title">Open on your mobile phone</h3>
-          <p style="font-size:14px; color:var(--text-sec); margin-bottom:16px;" data-i18n="app_desktop_desc">The client app is designed for your mobile device. Open this link on your phone to install it on your home screen:</p>
-          <div class="app-cta-row">
-            <a href="portal.html#instalar" class="btn-app-portal" data-i18n="app_open_portal_btn">Open Portal on Desktop</a>
-            <button type="button" id="appCopyLinkBtn" class="btn-app-copy" data-i18n="app_copy_link_btn">📋 Copy Link</button>
-            <span id="appCopyToast" class="app-copy-toast" data-i18n="app_copied_toast">Link copied to clipboard! 📋</span>
-          </div>
+        <div class="portal-trust-item">
+          <span class="trust-check">✓</span>
+          <span data-i18n="portal_trust_area">Miami-Dade &amp; Broward</span>
         </div>
-
-        <!-- Non-client notice -->
-        <div class="app-nonclient-banner">
-          <span data-i18n="app_only_clients">Only for clients registered by Anggie. Not a client yet? Explore our plans and request your quote.</span>
-          <a href="#planes" class="app-link-plans" data-i18n="app_explore_plans_link">View plans and pricing →</a>
+        <div class="portal-trust-item">
+          <span class="trust-check">✓</span>
+          <span data-i18n="portal_trust_staff">Trusted &amp; verified staff</span>
         </div>
       </div>
     </div>

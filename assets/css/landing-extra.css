@@ -717,3 +717,350 @@ body.has-app-banner .floating-wa {
     width: 100%;
   }
 }
+
+/* ============================================
+   CLIENT PORTAL COMING SOON SHOWCASE (#app)
+   ============================================ */
+.portal-showcase-section {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(115deg, #f6f1e8 0%, #f9f6f0 48%, #efe6d7 100%);
+  padding: 72px 0 0;
+  border-top: 1px solid rgba(197, 162, 103, 0.25);
+}
+
+.portal-showcase-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 78% 35%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(circle at 18% 75%, rgba(197, 162, 103, 0.14) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+.portal-showcase-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  align-items: center;
+  gap: 48px;
+  padding-bottom: 56px;
+}
+
+.portal-coming-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #d2b27a 0%, #b89155 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  box-shadow: 0 4px 12px rgba(184, 145, 85, 0.28);
+  margin-bottom: 20px;
+}
+
+.portal-showcase-title {
+  font-family: 'Montserrat', sans-serif;
+  font-size: clamp(32px, 4.4vw, 52px);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: #2b0636;
+  margin: 0 0 18px;
+  text-transform: uppercase;
+}
+
+.portal-showcase-lead {
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 700;
+  color: #2b0636;
+  margin: 0 0 14px;
+  line-height: 1.3;
+}
+
+.portal-showcase-desc {
+  font-size: 16px;
+  line-height: 1.6;
+  color: #4a3f4d;
+  max-width: 490px;
+  margin: 0 0 28px;
+}
+
+.portal-showcase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.btn-portal-explore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 14px 30px;
+  border-radius: 999px;
+  background: #31013F;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  text-decoration: none;
+  box-shadow: 0 10px 24px rgba(49, 1, 63, 0.25);
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.btn-portal-explore:hover {
+  background: #460459;
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px rgba(49, 1, 63, 0.32);
+}
+
+/* ── iPhone Mockup ── */
+.portal-showcase-visual {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 12px 0;
+}
+
+.showcase-sparkle {
+  position: absolute;
+  color: #c5a267;
+  font-size: 20px;
+  pointer-events: none;
+  opacity: 0.85;
+}
+.showcase-sparkle.sp-1 { top: 6%; left: 10%; font-size: 22px; }
+.showcase-sparkle.sp-2 { top: 22%; right: 4%; font-size: 16px; }
+.showcase-sparkle.sp-3 { bottom: 14%; left: 6%; font-size: 18px; }
+
+.iphone-frame {
+  width: 280px;
+  max-width: 100%;
+  background: #1d1a21;
+  border-radius: 42px;
+  padding: 11px;
+  box-shadow:
+    0 28px 55px rgba(34, 12, 43, 0.26),
+    0 0 0 2px #8c8294,
+    inset 0 0 0 2px #3c3442;
+  transform: rotate(-3deg);
+  transition: transform 0.35s ease;
+  position: relative;
+}
+
+.iphone-frame:hover {
+  transform: rotate(0deg) translateY(-4px);
+}
+
+.iphone-notch {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 76px;
+  height: 20px;
+  background: #141118;
+  border-radius: 999px;
+  z-index: 3;
+}
+
+.iphone-screen {
+  background: #f9f6f0;
+  border-radius: 32px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 495px;
+}
+
+.mock-app-header {
+  background: #31013F;
+  color: #ffffff;
+  padding: 38px 16px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.mock-brand-word {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.mock-app-body {
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  flex: 1;
+}
+
+.mock-card {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 13px 14px;
+  box-shadow: 0 4px 12px rgba(49, 1, 63, 0.06);
+  border: 1px solid rgba(49, 1, 63, 0.07);
+}
+
+.mock-card-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #2b0636;
+  margin-bottom: 4px;
+}
+
+.mock-appt-date {
+  font-size: 14px;
+  font-weight: 700;
+  color: #31013F;
+}
+
+.mock-appt-sub {
+  font-size: 11px;
+  color: #776d7c;
+  margin-top: 2px;
+}
+
+.mock-btn-adjust {
+  margin-top: 10px;
+  background: linear-gradient(135deg, #d7b983 0%, #b89155 100%);
+  color: #ffffff;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+.mock-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mock-chevron {
+  font-size: 20px;
+  color: #8c8294;
+  font-weight: 600;
+}
+
+.mock-card-dark {
+  background: #31013F;
+  color: #ffffff;
+  text-align: center;
+  padding: 16px 12px;
+}
+
+.mock-rate-title {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.mock-stars {
+  color: #e6b84c;
+  font-size: 20px;
+  letter-spacing: 3px;
+}
+
+.mock-tabbar {
+  background: #ffffff;
+  border-top: 1px solid #ebe4d8;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 10px 8px 12px;
+  font-size: 15px;
+  color: #8c8294;
+}
+
+.mock-tab.active {
+  color: #31013F;
+  font-weight: 800;
+}
+
+/* ── Bottom Trust Strip ── */
+.portal-showcase-trust {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(6px);
+  border-top: 1px solid rgba(49, 1, 63, 0.08);
+  padding: 16px 0;
+}
+
+.portal-trust-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 28px;
+  font-size: 14px;
+  color: #2b0636;
+  font-weight: 600;
+}
+
+.portal-trust-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trust-stars {
+  color: #2b0636;
+  letter-spacing: 1px;
+  font-size: 15px;
+}
+
+.trust-check {
+  font-weight: 900;
+  color: #31013F;
+}
+
+/* ── Mobile Responsive Version ── */
+@media (max-width: 900px) {
+  .portal-showcase-section {
+    padding: 52px 0 0;
+  }
+  .portal-showcase-grid {
+    grid-template-columns: 1fr;
+    gap: 36px;
+    text-align: center;
+    padding-bottom: 40px;
+  }
+  .portal-showcase-desc {
+    margin: 0 auto 24px;
+  }
+  .portal-showcase-actions {
+    justify-content: center;
+  }
+  .btn-portal-explore {
+    width: 100%;
+    max-width: 320px;
+  }
+  .iphone-frame {
+    transform: none;
+    width: 266px;
+  }
+  .iphone-frame:hover {
+    transform: none;
+  }
+  .portal-trust-inner {
+    gap: 14px 20px;
+    font-size: 13px;
+  }
+}

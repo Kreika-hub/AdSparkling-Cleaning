@@ -552,7 +552,23 @@ const translations = {
     "form_note": "* Clicking submit opens WhatsApp with all your details pre-filled for Anggie. No commitment.",
     "success_title": "Your quote is ready for WhatsApp!",
     "success_desc": "If WhatsApp didn't open automatically, tap the button below to send your details directly to Anggie.",
-    "btn_open_wa_now": "💬 Open WhatsApp &amp; Send"
+    "btn_open_wa_now": "💬 Open WhatsApp &amp; Send",
+
+    // Coming Soon Client Portal Showcase
+    "portal_coming_soon": "COMING SOON ✨",
+    "portal_promo_title": "AD SPARKLING<br>CLIENT PORTAL",
+    "portal_promo_sub": "Your cleaning app, right on your phone.",
+    "portal_promo_desc": "View upcoming appointments, request adjustments, check cleaning history, and rate our work in seconds.",
+    "portal_promo_cta": "EXPLORE THE PORTAL →",
+    "mock_upcoming": "Upcoming Appointment",
+    "mock_appt_sub": "Biweekly Cleaning - Dec 5",
+    "mock_adjust": "Adjust",
+    "mock_history": "Cleaning History",
+    "mock_history_sub": "View past visits &amp; receipts",
+    "mock_rate": "Rate Our Work",
+    "portal_trust_rated": "5.0 Rated",
+    "portal_trust_area": "Miami-Dade &amp; Broward",
+    "portal_trust_staff": "Trusted &amp; verified staff"
   },
   es: {
     // Navigation
@@ -1106,7 +1122,23 @@ const translations = {
     "form_note": "* Al enviar, se abrirá WhatsApp con todos tus datos listos para Anggie. Sin compromiso.",
     "success_title": "¡Tu cotización está lista para WhatsApp!",
     "success_desc": "Si WhatsApp no se abrió automáticamente, toca el botón de abajo para enviar tus datos directo a Anggie.",
-    "btn_open_wa_now": "💬 Abrir WhatsApp y Enviar"
+    "btn_open_wa_now": "💬 Abrir WhatsApp y Enviar",
+
+    // Coming Soon Client Portal Showcase
+    "portal_coming_soon": "PRÓXIMAMENTE ✨",
+    "portal_promo_title": "PORTAL DE CLIENTES<br>AD SPARKLING",
+    "portal_promo_sub": "Tu app de limpieza, directo en tu teléfono.",
+    "portal_promo_desc": "Consulta tus próximas citas, solicita ajustes, revisa tu historial de limpiezas y califica nuestro trabajo en segundos.",
+    "portal_promo_cta": "EXPLORAR EL PORTAL →",
+    "mock_upcoming": "Próxima Cita",
+    "mock_appt_sub": "Limpieza Quincenal - 5 Dic",
+    "mock_adjust": "Ajustar",
+    "mock_history": "Historial de Limpiezas",
+    "mock_history_sub": "Ver visitas anteriores y recibos",
+    "mock_rate": "Califica Nuestro Trabajo",
+    "portal_trust_rated": "5.0 Calificación",
+    "portal_trust_area": "Miami-Dade &amp; Broward",
+    "portal_trust_staff": "Personal verificado y confiable"
   }
 };
 
