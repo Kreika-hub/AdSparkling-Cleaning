@@ -584,7 +584,25 @@ const translations = {
     "chip_post": "Post-Construction",
     "chip_commercial": "Commercial",
     "step_next": "Next →",
-    "step_back": "← Back"
+    "step_back": "← Back",
+    "ext_oven": "Inside Oven",
+    "ext_fridge": "Inside Fridge",
+    "ext_blinds": "Blinds (each)",
+    "ext_cabinets": "Cabinets + Interior Windows",
+    "not_laundry": "Laundry & Closets (unless booked at $30/hr)",
+    "not_dishes": "Washing or putting away dishes",
+    "not_patio": "Patios, terraces, or exterior windows",
+    "not_pets": "Picking up pet waste",
+    "lbl_code": "Code",
+    "opt_other_country": "🌍 Other",
+    "opt_other_fl": "Other in FL",
+    "opt_src_web": "Web / Google",
+    "opt_src_fb": "Facebook / Instagram",
+    "opt_src_ref": "Friend referral",
+    "opt_src_ret": "Returning client",
+    "ph_firstname": "First name",
+    "ph_lastname": "Last name",
+    "btn_use_gps": "Use GPS"
   },
   es: {
     // Navigation
@@ -1170,7 +1188,25 @@ const translations = {
     "chip_post": "Post-Construcción",
     "chip_commercial": "Comercial / Oficina",
     "step_next": "Siguiente →",
-    "step_back": "← Atrás"
+    "step_back": "← Atrás",
+    "ext_oven": "Horno por dentro",
+    "ext_fridge": "Nevera por dentro",
+    "ext_blinds": "Persianas (c/u)",
+    "ext_cabinets": "Gabinetes + ventanas int.",
+    "not_laundry": "Laundry y Clósets (salvo contratado a $30/h)",
+    "not_dishes": "Fregar, lavar o guardar platos",
+    "not_patio": "Patios, terrazas o ventanas por fuera",
+    "not_pets": "Recoger excremento de mascotas",
+    "lbl_code": "Código",
+    "opt_other_country": "🌍 Otro",
+    "opt_other_fl": "Otro en FL",
+    "opt_src_web": "Web / Google",
+    "opt_src_fb": "Facebook / Instagram",
+    "opt_src_ref": "Recomendación de amigo",
+    "opt_src_ret": "Cliente recurrente",
+    "ph_firstname": "Tu nombre",
+    "ph_lastname": "Tu apellido",
+    "btn_use_gps": "Usar GPS"
   }
 };
 

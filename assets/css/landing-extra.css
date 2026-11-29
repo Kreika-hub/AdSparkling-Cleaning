@@ -1515,3 +1515,120 @@ html {
     width: 100%;
   }
 }
+
+/* ── Compact Add-on Pill Chips with SVG Icons ── */
+.stepper-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stepper-extras .request-extra-item {
+  position: relative;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.stepper-extras .request-extra-item input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.extra-chip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: #faf8fb;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.extra-chip-pill svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
+.stepper-extras .request-extra-item input:checked + .extra-chip-pill {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(49, 1, 63, 0.18);
+}
+
+.stepper-extras .request-extra-item input:checked + .extra-chip-pill svg {
+  color: #f0d79e;
+}
+
+/* ── Uber-like GPS Location Picker ── */
+.stepper-gps-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.stepper-gps-wrap input {
+  flex: 1;
+}
+
+.btn-gps-locate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--primary);
+  background: #ffffff;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.btn-gps-locate:hover:not(:disabled) {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.btn-gps-locate:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.gps-status-msg {
+  font-size: 12px;
+  margin-top: 6px;
+  min-height: 16px;
+  color: var(--text-sec);
+}
+
+.gps-status-msg.ok {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.gps-status-msg.err {
+  color: #b91c1c;
+}
+
+@media (max-width: 480px) {
+  .stepper-gps-wrap {
+    flex-direction: column;
+  }
+  .btn-gps-locate {
+    width: 100%;
+  }
+}
