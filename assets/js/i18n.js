@@ -602,7 +602,9 @@ const translations = {
     "opt_src_ret": "Returning client",
     "ph_firstname": "First name",
     "ph_lastname": "Last name",
-    "btn_use_gps": "Use GPS"
+    "btn_use_gps": "Use GPS",
+    "badge_before": "Before",
+    "badge_after": "After ✨"
   },
   es: {
     // Navigation
@@ -1206,7 +1208,9 @@ const translations = {
     "opt_src_ret": "Cliente recurrente",
     "ph_firstname": "Tu nombre",
     "ph_lastname": "Tu apellido",
-    "btn_use_gps": "Usar GPS"
+    "btn_use_gps": "Usar GPS",
+    "badge_before": "Antes",
+    "badge_after": "Después ✨"
   }
 };
 

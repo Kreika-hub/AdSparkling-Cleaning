@@ -1644,16 +1644,11 @@ html {
 .nav-right-controls .lang-switcher {
   display: inline-flex;
   align-items: center;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: #f3edf6;
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 2px;
   gap: 2px;
-}
-
-.navbar.scrolled .nav-right-controls .lang-switcher {
-  background: #f3edf6;
-  border-color: var(--border);
 }
 
 .nav-right-controls .lang-btn {
@@ -1663,18 +1658,20 @@ html {
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.85);
+  color: #31013F;
+  opacity: 0.78;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
-.navbar.scrolled .nav-right-controls .lang-btn {
-  color: var(--text-sec);
+.nav-right-controls .lang-btn:hover {
+  opacity: 1;
 }
 
 .nav-right-controls .lang-btn.active {
   background: var(--primary);
   color: #ffffff;
+  opacity: 1;
 }
